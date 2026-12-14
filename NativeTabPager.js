@@ -12,7 +12,7 @@
  * buttery-smooth 60fps transitions.
  */
 
-import React, { useRef, useState, useCallback, useMemo } from 'react';
+import React, { useRef, useState, useCallback, useMemo, useEffect, memo } from 'react';
 import {
   StyleSheet,
   View,
@@ -26,6 +26,9 @@ import {
   SafeAreaView,
   ScrollView,
 } from 'react-native';
+import { InstagramBlockerControlCard, InstagramBlockerBridge } from './InstagramBlockerBridge';
+
+export { InstagramBlockerControlCard, InstagramBlockerBridge };
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -43,7 +46,7 @@ const TABS = [
   { key: 'workout', label: 'Workout', icon: '🏋️', badge: 'GYM HUB' },
 ];
 
-export function NativeTabPager({
+export const NativeTabPager = memo(function NativeTabPager({
   initialPageIndex = 2, // Default to Workout Hub
   children,
   onPageChange,
@@ -57,6 +60,13 @@ export function NativeTabPager({
   // Animated translation values strictly driven on UI thread at locked 60fps
   const scrollX = useRef(new Animated.Value(initialPageIndex * SCREEN_WIDTH)).current;
   const tabIndicatorX = useRef(new Animated.Value(initialPageIndex * (SCREEN_WIDTH / 3))).current;
+
+  useEffect(() => {
+    return () => {
+      scrollX.stopAnimation();
+      tabIndicatorX.stopAnimation();
+    };
+  }, [scrollX, tabIndicatorX]);
 
   // ---------------------------------------------------------------------------
   // 1. Tab Switching Actions (Animated at 60fps with Spring Physics)
@@ -163,7 +173,13 @@ export function NativeTabPager({
       case 0:
         return renderInstagramScreen ? renderInstagramScreen() : children?.[0];
       case 1:
-        return renderFocusScreen ? renderFocusScreen() : children?.[1];
+        return renderFocusScreen
+          ? renderFocusScreen()
+          : (children?.[1] || (
+              <ScrollView style={{ flex: 1, backgroundColor: '#000000' }} contentContainerStyle={{ padding: 16 }}>
+                <InstagramBlockerControlCard />
+              </ScrollView>
+            ));
       case 2:
       default:
         return renderWorkoutScreen ? renderWorkoutScreen() : children?.[2];
@@ -273,7 +289,7 @@ export function NativeTabPager({
       )}
     </SafeAreaView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -380,7 +396,7 @@ const styles = StyleSheet.create({
  * Locked 60fps scrolling with native driver, clipping optimizations,
  * and zero-lag gesture response.
  */
-export function AcceleratedScrollView({ children, style, contentContainerStyle, horizontal = false, ...props }) {
+export const AcceleratedScrollView = memo(function AcceleratedScrollView({ children, style, contentContainerStyle, horizontal = false, ...props }) {
   return (
     <ScrollView
       horizontal={horizontal}
@@ -399,12 +415,12 @@ export function AcceleratedScrollView({ children, style, contentContainerStyle, 
       {children}
     </ScrollView>
   );
-}
+});
 
 /**
  * CosmicMapScrollView - Optimized for winding vertical roadmap
  */
-export function CosmicMapScrollView({ children, style, ...props }) {
+export const CosmicMapScrollView = memo(function CosmicMapScrollView({ children, style, ...props }) {
   return (
     <AcceleratedScrollView
       style={[{ flex: 1, width: '100%' }, style]}
@@ -414,12 +430,12 @@ export function CosmicMapScrollView({ children, style, ...props }) {
       {children}
     </AcceleratedScrollView>
   );
-}
+});
 
 /**
  * ColorGridScrollView - Optimized for horizontal & grid theme swatches
  */
-export function ColorGridScrollView({ children, style, horizontal = true, ...props }) {
+export const ColorGridScrollView = memo(function ColorGridScrollView({ children, style, horizontal = true, ...props }) {
   return (
     <AcceleratedScrollView
       horizontal={horizontal}
@@ -430,7 +446,7 @@ export function ColorGridScrollView({ children, style, horizontal = true, ...pro
       {children}
     </AcceleratedScrollView>
   );
-}
+});
 
 export default NativeTabPager;
 

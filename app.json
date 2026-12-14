@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Moon Fitness OS",
-    "slug": "moon-fitness-os",
+    "slug": "project-moon",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./app_icon.png",
@@ -36,17 +36,23 @@
         "WAKE_LOCK",
         "RECEIVE_BOOT_COMPLETED",
         "INTERNET",
-        "ACCESS_NETWORK_STATE"
+        "ACCESS_NETWORK_STATE",
+        "PACKAGE_USAGE_STATS",
+        "SYSTEM_ALERT_WINDOW",
+        "BIND_ACCESSIBILITY_SERVICE",
+        "FOREGROUND_SERVICE"
       ]
     },
+    "plugins": [
+      "./plugins/withInstagramBlocker"
+    ],
     "web": {
       "favicon": "./app_icon_192.png"
     },
     "extra": {
       "eas": {
-        "projectId": "moon-fitness-os-production-2026"
+        "projectId": "05c6be9e-195c-429c-8970-6fda21ca2b53"
       }
     }
   }
 }
-

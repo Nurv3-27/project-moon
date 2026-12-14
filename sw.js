@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moon-v74-prod';
+const CACHE_NAME = 'moon-v77-prod';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

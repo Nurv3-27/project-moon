@@ -25,10 +25,12 @@ class handler(BaseHTTPRequestHandler):
                 public = ''
 
         base = public if public else ''
+        live_app_url = f'{base}/install'
         return send_response_json(self, {
             'ok': True,
-            'androidUrl': f'{base}/downloads/moon-fitness.apk',
-            'iosUrl': f'{base}/' if base else '/',
+            'androidUrl': live_app_url,
+            'iosUrl': live_app_url,
+            'installUrl': live_app_url,
             'apkAvailable': True
         })
 

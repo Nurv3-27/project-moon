@@ -9,7 +9,7 @@
  *    and displays pitch-black screen with maroon moon logo and 'Time Up - Get Back to Work'.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import {
   StyleSheet,
   View,
@@ -192,7 +192,7 @@ const INJECTED_JAVASCRIPT = `
  * @param {Function} [props.onTimeExpired] - Callback when scroll bank reaches 00:00
  * @param {Function} [props.onExit] - Callback to return to workout/routines
  */
-export default function ModdedInstagramScreen({
+const ModdedInstagramScreen = memo(function ModdedInstagramScreen({
   backendUrl = 'http://127.0.0.1:8080/api/scroll',
   initialSeconds = 180,
   onTimeExpired,
@@ -201,6 +201,7 @@ export default function ModdedInstagramScreen({
   onSwipeRight,
 }) {
   const webViewRef = useRef(null);
+  const pulseLoopRef = useRef(null);
 
   // Scroll Bank Timer State
   const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
@@ -310,7 +311,10 @@ export default function ModdedInstagramScreen({
     } catch (e) {}
 
     // 4. Start glowing pulse animation on the pitch-black lock screen
-    Animated.loop(
+    if (pulseLoopRef.current) {
+      pulseLoopRef.current.stop();
+    }
+    pulseLoopRef.current = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 1.15,
@@ -323,12 +327,23 @@ export default function ModdedInstagramScreen({
           useNativeDriver: true,
         }),
       ])
-    ).start();
+    );
+    pulseLoopRef.current.start();
 
     if (onTimeExpired) {
       onTimeExpired();
     }
   }, [backendUrl, onTimeExpired, pulseAnim]);
+
+  useEffect(() => {
+    return () => {
+      if (pulseLoopRef.current) {
+        pulseLoopRef.current.stop();
+        pulseLoopRef.current = null;
+      }
+      pulseAnim.stopAnimation();
+    };
+  }, [pulseAnim]);
 
   // ---------------------------------------------------------------------------
   // 4. Forced Routing & Interception (onNavigationStateChange & onShouldStartLoad)
@@ -547,7 +562,9 @@ export default function ModdedInstagramScreen({
       </View>
     </SafeAreaView>
   );
-}
+});
+
+export default ModdedInstagramScreen;
 
 // -----------------------------------------------------------------------------
 // Pitch-Black & Dark Maroon Stylesheet

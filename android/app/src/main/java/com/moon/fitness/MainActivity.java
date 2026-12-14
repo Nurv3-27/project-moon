@@ -2,6 +2,7 @@ package com.moon.fitness;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
@@ -61,9 +62,46 @@ public class MainActivity extends Activity {
 
         mWebView.setWebChromeClient(new WebChromeClient());
 
+        // Resume background monitor service if Instagram Blocker was enabled
+        if (InstagramBlockerManager.isBlockerEnabled(this)) {
+            InstagramBlockerManager.setBlockerEnabled(this, true);
+        }
+
         // Strictly load the authentic bundled Moon Fitness OS assets
-        // (dark maroon theme, Cosmic Progression Map, Workout Hub, and Odyssey Auth Gateway)
         mWebView.loadUrl(APP_URL);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        InstagramBlockOverlayManager.dismissOverlay();
+        if (intent != null && intent.getBooleanExtra("from_instagram_blocker", false)) {
+            Toast.makeText(this, "🛡️ Instagram blocked by Project Moon Focus Shield", Toast.LENGTH_SHORT).show();
+        }
+        notifyWebViewBlockerStatusChanged();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        InstagramBlockOverlayManager.dismissOverlay();
+        notifyWebViewBlockerStatusChanged();
+    }
+
+    private void notifyWebViewBlockerStatusChanged() {
+        if (mWebView != null) {
+            mWebView.post(() -> {
+                try {
+                    mWebView.evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('moon-native-blocker-updated'));" +
+                            "if (typeof window.refreshNativeInstagramBlockerUI === 'function') window.refreshNativeInstagramBlockerUI();",
+                            null
+                    );
+                } catch (Exception ignored) {
+                }
+            });
+        }
     }
 
     public class MoonNativeBridge {
@@ -87,6 +125,47 @@ public class MainActivity extends Activity {
         public boolean isNativeAndroid() {
             return true;
         }
+
+        // --- Native Instagram Blocker Bridge Methods ---
+
+        @JavascriptInterface
+        public String getInstagramBlockerStatus() {
+            return InstagramBlockerManager.getStatusJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean isInstagramBlockerEnabled() {
+            return InstagramBlockerManager.isBlockerEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String setInstagramBlockerEnabled(boolean enabled) {
+            InstagramBlockerManager.setBlockerEnabled(MainActivity.this, enabled);
+            notifyWebViewBlockerStatusChanged();
+            return InstagramBlockerManager.getStatusJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String setInstagramBlockMode(String mode) {
+            InstagramBlockerManager.setBlockMode(MainActivity.this, mode);
+            notifyWebViewBlockerStatusChanged();
+            return InstagramBlockerManager.getStatusJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestUsageStatsPermission() {
+            InstagramBlockerManager.openUsageStatsSettings(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestOverlayPermission() {
+            InstagramBlockerManager.openOverlaySettings(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestAccessibilityPermission() {
+            InstagramBlockerManager.openAccessibilitySettings(MainActivity.this);
+        }
     }
 
     @Override
@@ -98,4 +177,3 @@ public class MainActivity extends Activity {
         return super.onKeyDown(keyCode, event);
     }
 }
-

@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/install", "destination": "/install.html" },
     { "source": "/api/download/android", "destination": "/downloads/moon-fitness.apk" },
     { "source": "/api/auth/admin-override", "destination": "/api/auth.py" },
     { "source": "/api/auth/:path*", "destination": "/api/auth.py" },

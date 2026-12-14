@@ -20,6 +20,45 @@
   // Production Clean Database: Only live authenticated athletes from database records
   const DEFAULT_USERS = [];
 
+  // --- Local credential verifier (salted SHA-256, never plaintext) ---
+  // Lets a registered athlete sign back in even when the serverless backend has lost its
+  // ephemeral user file (cold start / new instance), so sign-ups are never "forgotten".
+  async function hashCred(username, password) {
+    try {
+      if (window.crypto && window.crypto.subtle) {
+        const data = new TextEncoder().encode('moon|' + String(username).toLowerCase() + '|' + password);
+        const buf = await window.crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function stripSecrets(u) {
+    const c = Object.assign({}, u);
+    delete c.password;
+    delete c.pwHash;
+    return c;
+  }
+
+  // Merge remote + local athlete lists (union by username; local fields win, secrets stay local)
+  function mergeUsers(local, remote) {
+    const byName = new Map();
+    (remote || []).forEach(r => {
+      if (r && r.username) byName.set(String(r.username).toLowerCase(), r);
+    });
+    const out = [];
+    const seen = new Set();
+    (local || []).forEach(l => {
+      if (!l || !l.username) return;
+      const key = String(l.username).toLowerCase();
+      seen.add(key);
+      out.push(Object.assign({}, byName.get(key) || {}, l));
+    });
+    byName.forEach((r, key) => { if (!seen.has(key)) out.push(r); });
+    return out;
+  }
+
   // AI Assistant Profiles
   const AI_COACHES = {
     N: {
@@ -101,11 +140,11 @@
   function saveUsersDB(users) {
     try {
       localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
-      // Optional async sync to local serve.py server
+      // Optional async sync to the live backend (credentials are never sent in this bulk sync)
       fetch(window.getMoonApiUrl('/api/users'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(users)
+        body: JSON.stringify(users.map(stripSecrets))
       }).catch(() => {});
     } catch (e) {}
   }
@@ -124,7 +163,7 @@
   function setActiveSession(user) {
     try {
       if (user) {
-        localStorage.setItem(STORAGE_SESSION, JSON.stringify(user));
+        localStorage.setItem(STORAGE_SESSION, JSON.stringify(stripSecrets(user)));
       } else {
         localStorage.removeItem(STORAGE_SESSION);
       }
@@ -170,29 +209,86 @@
               this.updateHeaderUI();
             }
           } else if (sessionRes.status === 401) {
-            // Token expired or invalid
-            console.warn('[Auth] JWT Session expired or invalid. Re-authenticating.');
+            // The token was not accepted (e.g. the serverless instance restarted and lost its user
+            // file). Drop only the token; keep the locally persisted session so the athlete stays
+            // signed in on this device.
+            console.warn('[Auth] JWT not accepted by backend; keeping persisted local session.');
             localStorage.removeItem(STORAGE_TOKEN);
-            localStorage.removeItem(STORAGE_SESSION);
-            this.currentUser = null;
-            this.updateHeaderUI();
           }
         } catch (e) {
           // Keep offline session if server is offline
         }
       }
 
-      // Sync registered athletes from live database
+      // Ask the browser not to evict our storage (keeps PWA sign-ins and profiles)
+      try {
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      } catch (e) {}
+
+      // Sync registered athletes from live database (MERGE - never wipe local registrations)
       try {
         const usersRes = await fetch(window.getMoonApiUrl('/api/users'));
         if (usersRes.ok) {
           const remoteUsers = await usersRes.json();
           if (Array.isArray(remoteUsers)) {
             const cleaned = remoteUsers.filter(u => !MOCK_ATHLETE_IDS.has(u.id));
-            this.users = cleaned;
-            localStorage.setItem(STORAGE_USERS, JSON.stringify(cleaned));
+            this.users = mergeUsers(this.users, cleaned);
+            localStorage.setItem(STORAGE_USERS, JSON.stringify(this.users));
             this.updateLeaderboardViews();
           }
+        }
+      } catch (e) {}
+    },
+
+    // Remember a verified account locally (with a salted credential hash) for resilient sign-in
+    cacheCredentials: async function (user, password) {
+      if (!user || !user.username) return user;
+      const pwHash = await hashCred(user.username, password);
+      const key = user.username.toLowerCase();
+      const idx = this.users.findIndex(u => u.username && u.username.toLowerCase() === key);
+      const merged = Object.assign({}, idx >= 0 ? this.users[idx] : {}, stripSecrets(user));
+      if (pwHash) merged.pwHash = pwHash;
+      delete merged.password;
+      if (idx >= 0) this.users[idx] = merged; else this.users.unshift(merged);
+      try { localStorage.setItem(STORAGE_USERS, JSON.stringify(this.users)); } catch (e) {}
+      return merged;
+    },
+
+    findLocalUserByCreds: async function (clean, password) {
+      const u = this.users.find(x => (x.username && x.username.toLowerCase() === clean) ||
+        (x.email && x.email.toLowerCase() === clean));
+      if (!u) return null;
+      if (u.pwHash) {
+        const h = await hashCred(u.username, password);
+        return (h && h === u.pwHash) ? u : null;
+      }
+      if (u.password && u.password === password) {
+        // Upgrade legacy plaintext record to a hashed verifier
+        u.pwHash = await hashCred(u.username, password);
+        delete u.password;
+        try { localStorage.setItem(STORAGE_USERS, JSON.stringify(this.users)); } catch (e) {}
+        return u;
+      }
+      return null;
+    },
+
+    // Silently re-register a locally known account with the live backend to obtain a fresh token
+    resyncAccountToServer: async function (user, password) {
+      try {
+        const res = await fetch(window.getMoonApiUrl('/api/auth/signup'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: user.username,
+            displayName: user.displayName || user.username,
+            password: password,
+            gender: user.gender || 'male',
+            aiCoach: user.aiCoach || 'Nurv'
+          })
+        });
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload.token) localStorage.setItem(STORAGE_TOKEN, payload.token);
         }
       } catch (e) {}
     },
@@ -368,6 +464,26 @@
       if (setCoach) setCoach.textContent = `⚡ Assigned AI: ${coach.name}`;
       if (setBio) setBio.textContent = u.bio || 'Defying gravity, conquering every plateau. Taking it to the moon.';
 
+      // Update Pinned Bottom User Profile Row in Settings
+      const pinnedAvatar = document.getElementById('settings-pinned-avatar');
+      const pinnedName = document.getElementById('settings-pinned-name');
+      const pinnedSub = document.getElementById('settings-pinned-sub');
+      if (pinnedAvatar) {
+        if (u.avatar && (u.avatar.startsWith('data:image') || u.avatar.startsWith('http') || u.avatar.endsWith('.png') || u.avatar.endsWith('.jpg'))) {
+          pinnedAvatar.innerHTML = `<img src="${u.avatar}" alt="PFP">`;
+        } else {
+          pinnedAvatar.textContent = u.avatar || (u.gender === 'female' ? '♀' : '♂');
+        }
+      }
+      if (pinnedName) pinnedName.textContent = u.displayName || u.username || 'Athlete';
+      if (pinnedSub) {
+        const tierLabel = u.rankTier || (u.role === 'Admin' ? 'Olympian' : 'Bronze');
+        pinnedSub.textContent = `@${u.username || 'athlete'} • ${tierLabel} Tier`;
+      }
+      if (typeof window.refreshSettingsDashboardBadges === 'function') {
+        window.refreshSettingsDashboardBadges();
+      }
+
       // Update Bottom Tab Bar Avatar
       const navTabPfp = document.getElementById('nav-tab-pfp-img');
       const navTabIcon = document.getElementById('nav-tab-settings-icon');
@@ -467,7 +583,6 @@
           username: clean || 'admin',
           displayName: clean ? identifier.trim() : 'Citadel Architect',
           email: `${clean || 'admin'}@moonfitness.os`,
-          password: code || 'admin',
           gender: 'male',
           role: 'Admin',
           isAdmin: true,
@@ -569,6 +684,7 @@
 
           this.users = this.users.filter(u => u.username.toLowerCase() !== cleanUsername);
           this.users.unshift(newUser);
+          await this.cacheCredentials(newUser, password);
           saveUsersDB(this.users);
           this.loginUserObject(newUser);
 
@@ -592,7 +708,7 @@
             username: cleanUsername,
             displayName: displayName && displayName.trim() ? displayName.trim() : username.trim(),
             email: data.email || `${cleanUsername}@moonfitness.os`,
-            password: password,
+            pwHash: await hashCred(cleanUsername, password),
             gender: gender,
             role: assignedRole,
             isAdmin: isSecretAdmin,
@@ -645,7 +761,8 @@
             localStorage.setItem(STORAGE_TOKEN, payload.token);
           }
           if (payload.user) {
-            this.loginUserObject(payload.user);
+            const cached = await this.cacheCredentials(payload.user, password);
+            this.loginUserObject(Object.assign({}, cached, payload.user));
             return payload.user;
           }
         } else {
@@ -653,14 +770,16 @@
           throw new Error(errData.error || 'Authentication failed. Please verify your credentials.');
         }
       } catch (netErr) {
+        // The live backend is serverless: its user file can be reset between requests. If this
+        // athlete registered on this device, verify against the locally persisted credential hash.
+        const localMatch = await this.findLocalUserByCreds(clean, password);
+        if (localMatch) {
+          this.loginUserObject(localMatch);
+          this.resyncAccountToServer(localMatch, password);
+          return localMatch;
+        }
         if (netErr.message.includes('Authentication failed') || netErr.message.includes('No athlete found') || netErr.message.includes('Incorrect password')) {
           throw netErr;
-        }
-        // Fallback for offline login with previously cached credentials
-        const localUser = this.users.find(u => u.username.toLowerCase() === clean || (u.email && u.email.toLowerCase() === clean));
-        if (localUser && localUser.password === password) {
-          this.loginUserObject(localUser);
-          return localUser;
         }
         throw netErr;
       }

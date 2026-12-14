@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Montserrat:wght@400;500;600;700;800;900&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&family=Cinzel:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Outfit:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=76">
 </head>
 <body>
   <!-- ANIMATED THREE-STAGE INITIAL APP SPLASH SCREEN (IMMERSIVE PITCH-BLACK + MOON_LOGO.PNG) -->
@@ -160,6 +160,18 @@
       <section id="view-workout" class="tab-view active">
         <!-- Idle state if no workout is active: Hero, Streak, Stats & Custom Saved Routines -->
         <div id="workout-idle-state" class="workout-idle-hub">
+          <!-- Routines List Header (Custom Saved Only) -->
+          <div class="section-header-row">
+            <h2 class="subheading">Saved Routines</h2>
+            <div style="display:flex; gap:8px;">
+              <button id="btn-create-routine" class="secondary-btn small-btn">+ New Routine</button>
+            </div>
+          </div>
+
+          <div id="routines-grid" class="cards-grid">
+            <!-- Dynamically populated custom routine cards -->
+          </div>
+
           <div class="section-hero">
             <div class="hero-text">
               <span class="greeting-subtitle" data-i18n="workout_hero_subtitle">READY TO CRUSH IT?</span>
@@ -311,218 +323,7 @@
             </div>
           </div>
 
-          <!-- COSMIC PROGRESSION MAP: EARTH TO MAROON MOON -->
-          <div class="streak-roadmap-card" id="streak-progression-map">
-            <div class="cosmic-map-header">
-              <div class="cosmic-map-header-left">
-                <span class="cosmic-title-icon">🚀</span>
-                <div>
-                  <h3>Cosmic Progression Map</h3>
-                  <span class="cosmic-map-sub">Earth &rarr; Asteroids &rarr; Maroon Moon Citadel</span>
-                </div>
-              </div>
-              <div class="cosmic-streak-counter-pill">
-                <span class="streak-flame">🔥</span>
-                <span><span id="cosmic-streak-num">0</span> DAYS</span>
-              </div>
-            </div>
 
-            <!-- Mission Status Bar -->
-            <div class="cosmic-status-bar">
-              <div class="cosmic-distance-wrap">
-                <span id="cosmic-distance-text"><strong>10 Days Remaining</strong> to Moon Landing <span class="cosmic-station-badge">(Station 0/10)</span></span>
-              </div>
-            </div>
-
-            <!-- Winding Cosmic Roadmap Stage with Textured Celestial Asteroids & Spaced Path -->
-            <div class="cosmic-roadmap-stage">
-              <!-- Orbit track SVG connector flowing between stations -->
-              <svg class="cosmic-orbit-track-svg" viewBox="0 0 360 880" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="cosmicPathGrad" x1="0%" y1="100%" x2="0%" y2="0%">
-                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85"/>
-                    <stop offset="20%" stop-color="#f59e0b" stop-opacity="0.8"/>
-                    <stop offset="40%" stop-color="#10b981" stop-opacity="0.8"/>
-                    <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.8"/>
-                    <stop offset="75%" stop-color="#c084fc" stop-opacity="0.85"/>
-                    <stop offset="90%" stop-color="#f43f5e" stop-opacity="0.9"/>
-                    <stop offset="100%" stop-color="#ff2a55" stop-opacity="1.0"/>
-                  </linearGradient>
-                  <filter id="cosmicOrbitGlow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="4" result="blur"/>
-                    <feMerge>
-                      <feMergeNode in="blur"/>
-                      <feMergeNode in="SourceGraphic"/>
-                    </feMerge>
-                  </filter>
-                </defs>
-                <!-- Glowing ambient trajectory beam -->
-                <path d="M 180 840 C 180 760, 290 730, 290 650 C 290 570, 180 540, 180 460 C 180 380, 70 350, 70 270 C 70 190, 180 150, 180 60"
-                      fill="none" stroke="url(#cosmicPathGrad)" stroke-width="5" stroke-opacity="0.35" filter="url(#cosmicOrbitGlow)" stroke-linecap="round"/>
-                <!-- High-contrast dotted orbital trajectory line -->
-                <path d="M 180 840 C 180 760, 290 730, 290 650 C 290 570, 180 540, 180 460 C 180 380, 70 350, 70 270 C 70 190, 180 150, 180 60"
-                      fill="none" stroke="url(#cosmicPathGrad)" stroke-width="3" stroke-dasharray="6 10" stroke-linecap="round"/>
-              </svg>
-
-              <div class="cosmic-nodes-track">
-                <!-- Node 0: EARTH (Start Station • Day 0) -->
-                <div class="cosmic-node-row pos-center">
-                  <div class="celestial-node active-station" id="celestial-node-0" onclick="inspectAsteroidNode(0)">
-                    <div class="earth-planet-body">
-                      <img src="cosmic_earth_asset.png" alt="Earth Launchpad" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title earth-node-title">Earth</span>
-                      <span class="node-sub">Launchpad &bull; Day 0</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 1: Ruby Igniter (Day 1) -->
-                <div class="cosmic-node-row pos-left">
-                  <div class="celestial-node" id="celestial-node-1" onclick="inspectAsteroidNode(1)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-ruby">
-                      <img src="cosmic_ruby_asset.png" alt="Ruby Igniter" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title">Ruby Igniter</span>
-                      <span class="node-sub">Day 1 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 2: Amber Thruster (Day 2) -->
-                <div class="cosmic-node-row pos-center">
-                  <div class="celestial-node" id="celestial-node-2" onclick="inspectAsteroidNode(2)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-amber">
-                      <img src="cosmic_amber_asset.png" alt="Amber Thruster" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title">Amber Thruster</span>
-                      <span class="node-sub">Day 2 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 3: Golden Sling (Day 3) -->
-                <div class="cosmic-node-row pos-right">
-                  <div class="celestial-node" id="celestial-node-3" onclick="inspectAsteroidNode(3)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-gold">
-                      <img src="cosmic_gold_asset.png" alt="Golden Sling" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title">Golden Sling</span>
-                      <span class="node-sub">Day 3 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 4: Emerald Belt (Day 4) -->
-                <div class="cosmic-node-row pos-center">
-                  <div class="celestial-node" id="celestial-node-4" onclick="inspectAsteroidNode(4)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-emerald">
-                      <img src="cosmic_emerald_asset.png" alt="Emerald Belt" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title">Emerald Belt</span>
-                      <span class="node-sub">Day 4 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 5: Cyan Comet (Day 5) -->
-                <div class="cosmic-node-row pos-left">
-                  <div class="celestial-node" id="celestial-node-5" onclick="inspectAsteroidNode(5)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-cyan">
-                      <img src="cosmic_cyan_asset.png" alt="Cyan Comet" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title">Cyan Comet</span>
-                      <span class="node-sub">Day 5 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 6: Cobalt Void (Day 6) -->
-                <div class="cosmic-node-row pos-center">
-                  <div class="celestial-node" id="celestial-node-6" onclick="inspectAsteroidNode(6)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-sapphire">
-                      <img src="cosmic_sapphire_asset.png" alt="Cobalt Void" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title">Cobalt Void</span>
-                      <span class="node-sub">Day 6 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 7: Nebula Crown / Titan (Day 7 Milestone) -->
-                <div class="cosmic-node-row pos-left">
-                  <div class="celestial-node" id="celestial-node-7" onclick="inspectAsteroidNode(7)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-amethyst">
-                      <img src="cosmic_nebula_asset.png" alt="Nebula Crown" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title nebula-node-title">Nebula Crown</span>
-                      <span class="node-sub">Titan Station &bull; Day 7 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 8: Rose Valkyrie (Day 8 Milestone) -->
-                <div class="cosmic-node-row pos-center">
-                  <div class="celestial-node" id="celestial-node-8" onclick="inspectAsteroidNode(8)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-rose">
-                      <img src="cosmic_rose_asset.png" alt="Rose Valkyrie" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title rose-node-title">Rose Valkyrie</span>
-                      <span class="node-sub">Day 8 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 9: Chrome Sentinel (Day 9 Milestone) -->
-                <div class="cosmic-node-row pos-right">
-                  <div class="celestial-node" id="celestial-node-9" onclick="inspectAsteroidNode(9)">
-                    <div class="asteroid-rock-body ast-textured-body ast-color-chrome">
-                      <img src="cosmic_chrome_asset.png" alt="Chrome Sentinel" class="celestial-texture-img" onerror="this.style.display='none';">
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title chrome-node-title">Chrome Sentinel</span>
-                      <span class="node-sub">Day 9 Streak</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Node 10: MAROON MOON (Destination • Lunar Citadel) -->
-                <div class="cosmic-node-row pos-center">
-                  <div class="celestial-node" id="celestial-node-10" onclick="inspectAsteroidNode(10)">
-                    <div class="maroon-moon-body">
-                      <img src="cosmic_moon_asset.png" alt="Maroon Moon" class="celestial-texture-img" onerror="this.style.display='none';">
-                      <span class="moon-flag-badge">🚩 MOON CITADEL</span>
-                    </div>
-                    <div class="celestial-node-meta">
-                      <span class="node-title moon-node-title">MAROON MOON</span>
-                      <span class="node-sub moon-node-sub">Target Destination</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Routines List Header (Custom Saved Only) -->
-          <div class="section-header-row">
-            <h2 class="subheading">Saved Routines</h2>
-            <div style="display:flex; gap:8px;">
-              <button id="btn-create-routine" class="secondary-btn small-btn">+ New Routine</button>
-            </div>
-          </div>
-
-          <div id="routines-grid" class="cards-grid">
-            <!-- Dynamically populated custom routine cards -->
-          </div>
 
           <!-- Compatibility anchor button for idle start blank -->
           <button id="btn-idle-start-blank" style="display:none;" aria-hidden="true"></button>
@@ -1332,6 +1133,64 @@
           </div>
         </div>
 
+        <!-- Native Android Instagram Blocker (UsageStatsManager + AccessibilityService + Overlay Shield) -->
+        <div class="distraction-targets-card native-ig-blocker-card" id="focus-native-ig-blocker-card">
+          <div class="dt-header">
+            <div class="dt-header-left">
+              <span class="dt-icon">🤖</span>
+              <div>
+                <h3>Native Instagram Block (Android APK)</h3>
+                <span class="dt-subtitle">Monitors <code>com.instagram.android</code> &amp; blocks Reels/Feed via OS Overlay or Project Moon redirect</span>
+              </div>
+            </div>
+            <label class="ios-switch" title="Start/Stop Native Instagram Blocker Service">
+              <input type="checkbox" id="toggle-native-ig-blocker-focus" onchange="toggleNativeInstagramBlocker(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="native-ig-mode-bar" role="group" aria-label="Instagram Block Mode">
+            <button type="button" class="native-ig-mode-btn active" data-ig-mode="both" onclick="setNativeInstagramBlockMode('both')">Overlay + Push Back</button>
+            <button type="button" class="native-ig-mode-btn" data-ig-mode="redirect" onclick="setNativeInstagramBlockMode('redirect')">Push Back to Moon</button>
+            <button type="button" class="native-ig-mode-btn" data-ig-mode="overlay" onclick="setNativeInstagramBlockMode('overlay')">SYSTEM_ALERT_WINDOW Only</button>
+          </div>
+
+          <div class="dt-apps-list native-ig-perms-list">
+            <div class="dt-app-item">
+              <div class="dt-app-info">
+                <span class="dt-app-emoji">📊</span>
+                <div>
+                  <strong>Usage Access (PACKAGE_USAGE_STATS)</strong>
+                  <small>Detects when <code>com.instagram.android</code> enters foreground via UsageStatsManager</small>
+                </div>
+              </div>
+              <button type="button" class="secondary-btn small-btn native-perm-btn" data-perm-type="usage" onclick="requestNativeInstagramPermission('usage')">Grant</button>
+            </div>
+
+            <div class="dt-app-item">
+              <div class="dt-app-info">
+                <span class="dt-app-emoji">🪟</span>
+                <div>
+                  <strong>Display Over Apps (SYSTEM_ALERT_WINDOW)</strong>
+                  <small>Draws full-screen Project Moon shield blocking the Instagram feed</small>
+                </div>
+              </div>
+              <button type="button" class="secondary-btn small-btn native-perm-btn" data-perm-type="overlay" onclick="requestNativeInstagramPermission('overlay')">Grant</button>
+            </div>
+
+            <div class="dt-app-item">
+              <div class="dt-app-info">
+                <span class="dt-app-emoji">♿</span>
+                <div>
+                  <strong>Accessibility Service (BIND_ACCESSIBILITY_SERVICE)</strong>
+                  <small>Real-time window state monitor for instant zero-latency interception</small>
+                </div>
+              </div>
+              <button type="button" class="secondary-btn small-btn native-perm-btn" data-perm-type="accessibility" onclick="requestNativeInstagramPermission('accessibility')">Enable</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Designated Distracting Apps Restrictions Manager -->
         <div class="distraction-targets-card">
           <div class="dt-header">
@@ -1541,14 +1400,232 @@
       </section>
 
       <!-- TAB 5: SETTINGS & IPHONE INSTALL -->
-      <section id="view-settings" class="tab-view">
-        <div class="section-hero">
-          <div class="hero-text">
-            <span class="greeting-subtitle">PREFERENCES & SETUP</span>
-            <h1 class="hero-title">Settings</h1>
-          </div>
-        </div>
+      <section id="view-settings" class="tab-view settings-dark-sidebar-tab">
+        <div class="settings-dashboard-shell" id="settings-dashboard-shell">
 
+          <!-- VERTICAL DASHBOARD SIDEBAR MENU -->
+          <div class="settings-sidebar-menu-view" id="settings-sidebar-menu-view">
+            <div class="settings-sidebar-top-header">
+              <span class="settings-sidebar-kicker">SYSTEM CONSOLE</span>
+              <h1 class="settings-sidebar-heading">Settings</h1>
+            </div>
+
+            <nav class="settings-vertical-nav" aria-label="Settings Categories">
+              <!-- CATEGORY 1: ACCOUNT -->
+              <div class="settings-cat-block">
+                <div class="settings-cat-header">ACCOUNT</div>
+                <button type="button" class="settings-nav-row" data-panel="profile" onclick="switchSettingsPanel('profile')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Profile Edit</span>
+                  </span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+
+                <button type="button" class="settings-nav-row" data-panel="ranks-prs" onclick="switchSettingsPanel('ranks-prs')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                      <path d="M4 22h16"></path>
+                      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Ranks &amp; PRs</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-rank-badge">BRONZE</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+              </div>
+
+              <!-- CATEGORY 2: PROGRESSION -->
+              <div class="settings-cat-block">
+                <div class="settings-cat-header">PROGRESSION</div>
+                <button type="button" class="settings-nav-row" data-panel="streak" onclick="switchSettingsPanel('streak')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path>
+                      <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path>
+                      <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path>
+                      <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Streak Map View</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-streak-badge">0 DAYS</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+
+                <button type="button" class="settings-nav-row" data-panel="history-log" onclick="switchSettingsPanel('history-log')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                      <path d="M3 3v5h5"></path>
+                      <path d="M12 7v5l4 2"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Workout History</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-history-badge">0 LOGS</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+              </div>
+
+              <!-- CATEGORY 3: TRAINING PREFERENCES -->
+              <div class="settings-cat-block">
+                <div class="settings-cat-header">TRAINING PREFERENCES</div>
+                <button type="button" class="settings-nav-row" data-panel="split" onclick="switchSettingsPanel('split')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Split Settings</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-split-badge">PPL</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+
+                <button type="button" class="settings-nav-row" data-panel="coach" onclick="switchSettingsPanel('coach')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 8V4H8"></path>
+                      <rect width="16" height="12" x="4" y="8" rx="2"></rect>
+                      <path d="M2 14h2"></path>
+                      <path d="M20 14h2"></path>
+                      <path d="M15 13v2"></path>
+                      <path d="M9 13v2"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Coach Settings</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-coach-badge">NURV</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+
+                <button type="button" class="settings-nav-row" data-panel="focus-timers" onclick="switchSettingsPanel('focus-timers')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="13" r="8"></circle>
+                      <path d="M12 9v4l2 2"></path>
+                      <path d="M5 3 2 6"></path>
+                      <path d="m22 6-3-3"></path>
+                      <line x1="12" y1="2" x2="12" y2="5"></line>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Focus &amp; Timers</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-rest-badge">90S</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+              </div>
+
+              <!-- CATEGORY 4: APP & SYSTEM -->
+              <div class="settings-cat-block">
+                <div class="settings-cat-header">APP &amp; SYSTEM</div>
+                <button type="button" class="settings-nav-row" data-panel="units-lang" onclick="switchSettingsPanel('units-lang')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="2" y1="12" x2="22" y2="12"></line>
+                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Units &amp; Language</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-units-badge">KG &bull; EN</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+
+                <button type="button" class="settings-nav-row" data-panel="health-sync" onclick="switchSettingsPanel('health-sync')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Health Sync</span>
+                  </span>
+                  <span class="sn-badge" id="settings-nav-health-badge">SYNC</span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+              </div>
+
+              <!-- CATEGORY 5: SUPPORT -->
+              <div class="settings-cat-block">
+                <div class="settings-cat-header">SUPPORT</div>
+                <button type="button" class="settings-nav-row" data-panel="faq" onclick="switchSettingsPanel('faq')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">FAQ</span>
+                  </span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+
+                <button type="button" class="settings-nav-row" data-panel="bug-report" onclick="switchSettingsPanel('bug-report')">
+                  <span class="sn-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m8 2 1.88 1.88"></path>
+                      <path d="M14.12 3.88 16 2"></path>
+                      <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"></path>
+                      <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"></path>
+                      <path d="M12 20v-9"></path>
+                      <path d="M6.53 9C4.6 8.8 3 7.1 3 5"></path>
+                      <path d="M6 13H2"></path>
+                      <path d="M3 21c0-2.1 1.7-3.9 3.8-4"></path>
+                      <path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"></path>
+                      <path d="M22 13h-4"></path>
+                      <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"></path>
+                    </svg>
+                  </span>
+                  <span class="sn-text">
+                    <span class="sn-title">Report a Bug</span>
+                  </span>
+                  <span class="sn-Chevron">&rsaquo;</span>
+                </button>
+              </div>
+            </nav>
+          </div>
+
+          <!-- DETAIL PANEL CONTAINER (Opens when any sidebar item is selected) -->
+          <div class="settings-detail-stage hidden" id="settings-detail-stage">
+            <div class="settings-detail-topbar">
+              <button type="button" class="settings-back-btn" onclick="closeSettingsSubPanel()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12"></line>
+                  <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Settings</span>
+              </button>
+              <span class="settings-detail-active-title" id="settings-detail-active-title">Profile Edit</span>
+            </div>
+
+            <div class="settings-content">
+              <!-- PANEL 1: PROFILE EDIT -->
+              <div class="settings-panel" id="settings-panel-profile" data-panel="profile">
         <!-- Athlete Profile & Role Card -->
         <div class="athlete-profile-card">
           <div class="cyber-corner-bracket top-left"></div>
@@ -1627,48 +1704,263 @@
             <span>Enter Admin Dashboard &rarr;</span>
           </button>
         </div>
+              </div>
 
-        <!-- iOS Install & iPhone QR Link Card -->
-        <div class="ios-install-hero-card">
-          <div class="ios-install-badge">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.62-.75 1.04-1.8 0.93-2.84-.9.04-1.99.6-2.64 1.35-.58.65-1.08 1.72-.94 2.74 1.01.08 2.03-.5 2.65-1.25z"/>
-            </svg>
-            <span>iPhone &amp; iPad Link</span>
+              <!-- PANEL 2: RANKS & PRs -->
+              <div class="settings-panel" id="settings-panel-ranks-prs" data-panel="ranks-prs">
+                <div class="settings-group">
+                  <div class="settings-subpanel-card">
+                    <div class="ssp-header-row">
+                      <div>
+                        <span class="ssp-kicker">STRENGTH STANDING</span>
+                        <h3 class="ssp-title">Current Rank Tier &amp; 1RM Records</h3>
+                      </div>
+                      <span class="ssp-tier-pill" id="settings-ranks-tier-pill">BRONZE</span>
+                    </div>
+                    <p class="ssp-desc">Calculated dynamically from your best logged sets using the Epley 1RM equation: <code>Weight &times; (1 + Reps / 30)</code>.</p>
+                    <div class="ssp-tier-ladder" id="settings-ranks-tier-ladder">
+                      <span class="tier-step" data-tier="Bronze">Bronze</span>
+                      <span class="tier-step" data-tier="Silver">Silver</span>
+                      <span class="tier-step" data-tier="Gold">Gold</span>
+                      <span class="tier-step" data-tier="Platinum">Platinum</span>
+                      <span class="tier-step" data-tier="Diamond">Diamond</span>
+                      <span class="tier-step" data-tier="Titan">Titan</span>
+                      <span class="tier-step" data-tier="Olympian">Olympian</span>
+                    </div>
+                    <div class="settings-prs-summary-list" id="settings-prs-summary-list">
+                      <!-- Populated dynamically with user's 1RM records -->
+                    </div>
+                    <button type="button" class="primary-glow-btn full-width" style="margin-top:14px;" onclick="switchTab('ranks')">
+                      <span>🏆 Open Interactive Muscle Ranks &amp; 1RM Calculator &rarr;</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 3: STREAK MAP VIEW -->
+              <div class="settings-panel" id="settings-panel-streak" data-panel="streak">
+          <!-- COSMIC PROGRESSION MAP: EARTH TO MAROON MOON -->
+          <div class="streak-roadmap-card" id="streak-progression-map">
+            <div class="cosmic-map-header">
+              <div class="cosmic-map-header-left">
+                <span class="cosmic-title-icon">🚀</span>
+                <div>
+                  <h3>Cosmic Progression Map</h3>
+                  <span class="cosmic-map-sub">Earth &rarr; Asteroids &rarr; Maroon Moon Citadel</span>
+                </div>
+              </div>
+              <div class="cosmic-streak-counter-pill">
+                <span class="streak-flame">🔥</span>
+                <span><span id="cosmic-streak-num">0</span> DAYS</span>
+              </div>
+            </div>
+
+            <!-- Mission Status Bar -->
+            <div class="cosmic-status-bar">
+              <div class="cosmic-distance-wrap">
+                <span id="cosmic-distance-text"><strong>10 Days Remaining</strong> to Moon Landing <span class="cosmic-station-badge">(Station 0/10)</span></span>
+              </div>
+            </div>
+
+            <!-- Winding Cosmic Roadmap Stage with Textured Celestial Asteroids & Spaced Path -->
+            <div class="cosmic-roadmap-stage">
+              <!-- Orbit track SVG connector flowing between stations -->
+              <svg class="cosmic-orbit-track-svg" viewBox="0 0 360 880" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="cosmicPathGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85"/>
+                    <stop offset="20%" stop-color="#f59e0b" stop-opacity="0.8"/>
+                    <stop offset="40%" stop-color="#10b981" stop-opacity="0.8"/>
+                    <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.8"/>
+                    <stop offset="75%" stop-color="#c084fc" stop-opacity="0.85"/>
+                    <stop offset="90%" stop-color="#f43f5e" stop-opacity="0.9"/>
+                    <stop offset="100%" stop-color="#ff2a55" stop-opacity="1.0"/>
+                  </linearGradient>
+                  <filter id="cosmicOrbitGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="4" result="blur"/>
+                    <feMerge>
+                      <feMergeNode in="blur"/>
+                      <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                  </filter>
+                </defs>
+                <!-- Glowing ambient trajectory beam -->
+                <path d="M 180 840 C 180 760, 290 730, 290 650 C 290 570, 180 540, 180 460 C 180 380, 70 350, 70 270 C 70 190, 180 150, 180 60"
+                      fill="none" stroke="url(#cosmicPathGrad)" stroke-width="5" stroke-opacity="0.35" filter="url(#cosmicOrbitGlow)" stroke-linecap="round"/>
+                <!-- High-contrast dotted orbital trajectory line -->
+                <path d="M 180 840 C 180 760, 290 730, 290 650 C 290 570, 180 540, 180 460 C 180 380, 70 350, 70 270 C 70 190, 180 150, 180 60"
+                      fill="none" stroke="url(#cosmicPathGrad)" stroke-width="3" stroke-dasharray="6 10" stroke-linecap="round"/>
+              </svg>
+
+              <div class="cosmic-nodes-track">
+                <!-- Node 0: EARTH (Start Station • Day 0) -->
+                <div class="cosmic-node-row pos-center">
+                  <div class="celestial-node active-station" id="celestial-node-0" onclick="inspectAsteroidNode(0)">
+                    <div class="earth-planet-body">
+                      <img src="cosmic_earth_asset.png" alt="Earth Launchpad" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title earth-node-title">Earth</span>
+                      <span class="node-sub">Launchpad &bull; Day 0</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 1: Ruby Igniter (Day 1) -->
+                <div class="cosmic-node-row pos-left">
+                  <div class="celestial-node" id="celestial-node-1" onclick="inspectAsteroidNode(1)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-ruby">
+                      <img src="cosmic_ruby_asset.png" alt="Ruby Igniter" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title">Ruby Igniter</span>
+                      <span class="node-sub">Day 1 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 2: Amber Thruster (Day 2) -->
+                <div class="cosmic-node-row pos-center">
+                  <div class="celestial-node" id="celestial-node-2" onclick="inspectAsteroidNode(2)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-amber">
+                      <img src="cosmic_amber_asset.png" alt="Amber Thruster" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title">Amber Thruster</span>
+                      <span class="node-sub">Day 2 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 3: Golden Sling (Day 3) -->
+                <div class="cosmic-node-row pos-right">
+                  <div class="celestial-node" id="celestial-node-3" onclick="inspectAsteroidNode(3)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-gold">
+                      <img src="cosmic_gold_asset.png" alt="Golden Sling" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title">Golden Sling</span>
+                      <span class="node-sub">Day 3 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 4: Emerald Belt (Day 4) -->
+                <div class="cosmic-node-row pos-center">
+                  <div class="celestial-node" id="celestial-node-4" onclick="inspectAsteroidNode(4)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-emerald">
+                      <img src="cosmic_emerald_asset.png" alt="Emerald Belt" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title">Emerald Belt</span>
+                      <span class="node-sub">Day 4 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 5: Cyan Comet (Day 5) -->
+                <div class="cosmic-node-row pos-left">
+                  <div class="celestial-node" id="celestial-node-5" onclick="inspectAsteroidNode(5)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-cyan">
+                      <img src="cosmic_cyan_asset.png" alt="Cyan Comet" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title">Cyan Comet</span>
+                      <span class="node-sub">Day 5 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 6: Cobalt Void (Day 6) -->
+                <div class="cosmic-node-row pos-center">
+                  <div class="celestial-node" id="celestial-node-6" onclick="inspectAsteroidNode(6)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-sapphire">
+                      <img src="cosmic_sapphire_asset.png" alt="Cobalt Void" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title">Cobalt Void</span>
+                      <span class="node-sub">Day 6 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 7: Nebula Crown / Titan (Day 7 Milestone) -->
+                <div class="cosmic-node-row pos-left">
+                  <div class="celestial-node" id="celestial-node-7" onclick="inspectAsteroidNode(7)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-amethyst">
+                      <img src="cosmic_nebula_asset.png" alt="Nebula Crown" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title nebula-node-title">Nebula Crown</span>
+                      <span class="node-sub">Titan Station &bull; Day 7 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 8: Rose Valkyrie (Day 8 Milestone) -->
+                <div class="cosmic-node-row pos-center">
+                  <div class="celestial-node" id="celestial-node-8" onclick="inspectAsteroidNode(8)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-rose">
+                      <img src="cosmic_rose_asset.png" alt="Rose Valkyrie" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title rose-node-title">Rose Valkyrie</span>
+                      <span class="node-sub">Day 8 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 9: Chrome Sentinel (Day 9 Milestone) -->
+                <div class="cosmic-node-row pos-right">
+                  <div class="celestial-node" id="celestial-node-9" onclick="inspectAsteroidNode(9)">
+                    <div class="asteroid-rock-body ast-textured-body ast-color-chrome">
+                      <img src="cosmic_chrome_asset.png" alt="Chrome Sentinel" class="celestial-texture-img" onerror="this.style.display='none';">
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title chrome-node-title">Chrome Sentinel</span>
+                      <span class="node-sub">Day 9 Streak</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Node 10: MAROON MOON (Destination • Lunar Citadel) -->
+                <div class="cosmic-node-row pos-center">
+                  <div class="celestial-node" id="celestial-node-10" onclick="inspectAsteroidNode(10)">
+                    <div class="maroon-moon-body">
+                      <img src="cosmic_moon_asset.png" alt="Maroon Moon" class="celestial-texture-img" onerror="this.style.display='none';">
+                      <span class="moon-flag-badge">🚩 MOON CITADEL</span>
+                    </div>
+                    <div class="celestial-node-meta">
+                      <span class="node-title moon-node-title">MAROON MOON</span>
+                      <span class="node-sub moon-node-sub">Target Destination</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <h3>Open on iPhone &amp; Add to Home Screen</h3>
-          <p>Scan the Wi-Fi QR code with your iPhone camera to instantly launch MOON FITNESS OS on Safari, then add to Home Screen for fullscreen gym tracking.</p>
+              </div>
 
-          <button id="btn-show-qr-settings" class="primary-glow-btn full-width" style="margin: 12px 0 16px 0;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="7" height="7"></rect>
-              <rect x="14" y="3" width="7" height="7"></rect>
-              <rect x="14" y="14" width="7" height="7"></rect>
-              <rect x="3" y="14" width="7" height="7"></rect>
-            </svg>
-            <span>Show iPhone Wi-Fi QR Code</span>
-          </button>
-          
-          <div class="ios-steps-container">
-            <div class="ios-step">
-              <div class="step-circle">1</div>
-              <div class="step-text">Tap <strong>"Show iPhone Wi-Fi QR Code"</strong> above and scan with your iPhone camera.</div>
-            </div>
-            <div class="ios-step">
-              <div class="step-circle">2</div>
-              <div class="step-text">Open the link in <strong>Safari</strong> on your iPhone.</div>
-            </div>
-            <div class="ios-step">
-              <div class="step-circle">3</div>
-              <div class="step-text">Tap the <strong>Share</strong> icon (square with arrow up) &rarr; tap <strong>"Add to Home Screen"</strong>.</div>
-            </div>
-            <div class="ios-step">
-              <div class="step-circle">4</div>
-              <div class="step-text">Tap <strong>"Add"</strong> in the top right. Done!</div>
-            </div>
-          </div>
-        </div>
+              <!-- PANEL 4: WORKOUT HISTORY LOGBOOK -->
+              <div class="settings-panel" id="settings-panel-history-log" data-panel="history-log">
+                <div class="settings-group">
+                  <div class="settings-subpanel-card">
+                    <div class="ssp-header-row">
+                      <div>
+                        <span class="ssp-kicker">TRAINING LOGBOOK</span>
+                        <h3 class="ssp-title">Past Workout Sessions</h3>
+                      </div>
+                      <button type="button" class="secondary-btn small-btn" onclick="switchTab('history')">Full Logbook &rarr;</button>
+                    </div>
+                    <div id="settings-history-logbook-list" class="settings-history-logbook-list">
+                      <!-- Dynamically populated from AppState.history -->
+                    </div>
+                  </div>
+                </div>
+              </div>
 
+              <!-- PANEL 5: SPLIT SETTINGS -->
+              <div class="settings-panel" id="settings-panel-split" data-panel="split">
         <!-- WORKOUT SPLIT & TRAINING CADENCE CONFIGURATION -->
         <div class="settings-group" id="settings-group-workout-split">
           <div class="workout-split-card" id="card-workout-split">
@@ -1805,57 +2097,61 @@
             </div>
           </div>
         </div>
+              </div>
 
-        <!-- Appearance -->
-        <div class="settings-group">
-          <h3 class="settings-group-title">Appearance</h3>
-          <div class="theme-picker" id="theme-picker">
-            <button class="theme-swatch" data-theme-id="maroon"><span class="swatch-dot" style="background:linear-gradient(135deg,#E8566F,#4A0E1C)"></span>Maroon</button>
-            <button class="theme-swatch" data-theme-id="lime"><span class="swatch-dot" style="background:linear-gradient(135deg,#d4ff1a,#1a2200)"></span>Lime</button>
-            <button class="theme-swatch" data-theme-id="ocean"><span class="swatch-dot" style="background:linear-gradient(135deg,#5CCBFA,#0A2A44)"></span>Ocean</button>
-            <button class="theme-swatch" data-theme-id="violet"><span class="swatch-dot" style="background:linear-gradient(135deg,#B79EFB,#2A1060)"></span>Violet</button>
-            <button class="theme-swatch" data-theme-id="gold"><span class="swatch-dot" style="background:linear-gradient(135deg,#FBC85A,#4A2E00)"></span>Gold</button>
-            <button class="theme-swatch" data-theme-id="crimson"><span class="swatch-dot" style="background:linear-gradient(135deg,#FF2A55,#5A0618)"></span>Crimson</button>
-            <button class="theme-swatch" data-theme-id="cyan"><span class="swatch-dot" style="background:linear-gradient(135deg,#00F0FF,#004880)"></span>Cyan</button>
-            <button class="theme-swatch" data-theme-id="emerald"><span class="swatch-dot" style="background:linear-gradient(135deg,#00E676,#004D25)"></span>Emerald</button>
-            <button class="theme-swatch" data-theme-id="orange"><span class="swatch-dot" style="background:linear-gradient(135deg,#FF6D00,#661800)"></span>Orange</button>
-            <button class="theme-swatch" data-theme-id="rose"><span class="swatch-dot" style="background:linear-gradient(135deg,#FF3377,#660024)"></span>Rose</button>
-            <button class="theme-swatch" data-theme-id="silver"><span class="swatch-dot" style="background:linear-gradient(135deg,#FFFFFF,#444444)"></span>Silver</button>
-            <!-- Premium Color Themes Row -->
-            <button class="theme-swatch" data-theme-id="obsidian"><span class="swatch-dot" style="background:linear-gradient(135deg,#8A99AD,#1A202C)"></span>Obsidian</button>
-            <button class="theme-swatch" data-theme-id="lunar"><span class="swatch-dot" style="background:linear-gradient(135deg,#FFFFFF,#94A3B8)"></span>Lunar White</button>
-            <button class="theme-swatch" data-theme-id="cosmic_purple"><span class="swatch-dot" style="background:linear-gradient(135deg,#D946EF,#4C1D95)"></span>Cosmic Purple</button>
-            <button class="theme-swatch" data-theme-id="neon_mint"><span class="swatch-dot" style="background:linear-gradient(135deg,#00FFA3,#047857)"></span>Neon Mint</button>
-          </div>
-        </div>
+              <!-- PANEL 6: COACH SETTINGS (AI PERSONA SELECTION) -->
+              <div class="settings-panel" id="settings-panel-coach" data-panel="coach">
+                <div class="settings-group">
+                  <div class="settings-subpanel-card">
+                    <div class="ssp-header-row">
+                      <div>
+                        <span class="ssp-kicker">AI PERSONA SELECTION</span>
+                        <h3 class="ssp-title">Choose Your AI Training Coach</h3>
+                      </div>
+                      <span class="ssp-tier-pill" id="settings-coach-active-pill">COACH NURV</span>
+                    </div>
+                    <p class="ssp-desc">Select your active AI biomechanics &amp; hypertrophy strategist. Switch personas at any time.</p>
 
-        <!-- Settings Options -->
-        <div class="settings-group">
-          <h3 class="settings-group-title" data-i18n="settings_group_preferences">General Preferences</h3>
-          
-          <!-- Language Toggle: English (LTR) vs Arabic (Strict RTL) -->
-          <div class="setting-item" id="setting-item-language">
-            <div class="setting-label-col">
-              <span class="setting-name" data-i18n="lang_setting_name">Language / اللغة</span>
-              <span class="setting-desc" data-i18n="lang_setting_desc">Select English (LTR) or العربية (Strict RTL)</span>
-            </div>
-            <div class="unit-toggle lang-toggle" id="lang-toggle-group">
-              <button type="button" class="unit-btn active" id="btn-lang-en" onclick="setAppLanguage('en')">English</button>
-              <button type="button" class="unit-btn" id="btn-lang-ar" onclick="setAppLanguage('ar')">العربية</button>
-            </div>
-          </div>
+                    <div class="settings-coach-persona-grid">
+                      <div class="coach-persona-option-card" id="settings-persona-nurv" onclick="selectSettingsCoachPersona('Nurv')">
+                        <div class="cp-top">
+                          <span class="cp-emoji">⚡</span>
+                          <div>
+                            <h4 class="cp-name">Coach Nurv</h4>
+                            <span class="cp-role">Titan Bio-Strategist &bull; Mechanical Overload</span>
+                          </div>
+                        </div>
+                        <p class="cp-bio">Intense, stoic, and relentlessly focused on heavy compound biomechanics, pause-rep tension, and progressive overload law.</p>
+                      </div>
 
-          <div class="setting-item">
-            <div class="setting-label-col">
-              <span class="setting-name" data-i18n="weight_unit_name">Weight Unit</span>
-              <span class="setting-desc" data-i18n="weight_unit_desc">Choose between Kilograms and Pounds</span>
-            </div>
-            <div class="unit-toggle" id="unit-toggle-group">
-              <button class="unit-btn active" data-unit="kg">KG</button>
-              <button class="unit-btn" data-unit="lbs">LBS</button>
-            </div>
-          </div>
+                      <div class="coach-persona-option-card" id="settings-persona-maryam" onclick="selectSettingsCoachPersona('Maryam')">
+                        <div class="cp-top">
+                          <span class="cp-emoji">👑</span>
+                          <div>
+                            <h4 class="cp-name">Coach Maryam</h4>
+                            <span class="cp-role">Valkyrie Precision Architect &bull; High-Density</span>
+                          </div>
+                        </div>
+                        <p class="cp-bio">Sharp, disciplined, and engineered around kinetic elegance, posterior-chain torque, and high-cadence anatomical symmetry.</p>
+                      </div>
+                    </div>
 
+                    <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+                      <button type="button" class="primary-glow-btn" style="flex:1;" onclick="openAICoachModal()">
+                        <span>💬 Open AI Coach Chat</span>
+                      </button>
+                      <button type="button" class="secondary-btn" onclick="window.AuthSystem && window.AuthSystem.toggleCoach()">
+                        <span>🔄 Quick Toggle</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 7: FOCUS & TIMERS -->
+              <div class="settings-panel" id="settings-panel-focus-timers" data-panel="focus-timers">
+                <div class="settings-group">
+                  <h3 class="settings-group-title">Rest Intervals &amp; Focus Lock</h3>
           <div class="setting-item">
             <div class="setting-label-col">
               <span class="setting-name">Default Rest Timer</span>
@@ -1911,6 +2207,85 @@
               <span class="slider"></span>
             </label>
           </div>
+                  <div style="margin-top:12px;">
+                    <button type="button" class="secondary-btn full-width" onclick="switchTab('focus')">
+                      <span>🛡️ Open Full Focus &amp; Doomscroll Bank Controls &rarr;</span>
+                    </button>
+                  </div>
+
+                  <!-- Native Android Instagram Block Service Control inside Settings > Focus & Timers -->
+                  <div class="settings-subpanel-card" style="margin-top:14px;">
+                    <div class="ssp-header-row">
+                      <div>
+                        <span class="ssp-kicker">ANDROID NATIVE MODULE</span>
+                        <h3 class="ssp-title">Instagram Block Service</h3>
+                      </div>
+                      <label class="ios-switch" title="Toggle Native Instagram Blocker">
+                        <input type="checkbox" id="toggle-native-ig-blocker-settings" onchange="toggleNativeInstagramBlocker(this.checked)">
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+                    <p class="ssp-desc">Uses Android <code>UsageStatsManager</code> and <code>AccessibilityService</code> to detect <code>com.instagram.android</code> and immediately push you back into Project Moon or draw a full-screen <code>SYSTEM_ALERT_WINDOW</code> shield.</p>
+
+                    <div class="native-ig-mode-bar" role="group" aria-label="Instagram Block Mode">
+                      <button type="button" class="native-ig-mode-btn active" data-ig-mode="both" onclick="setNativeInstagramBlockMode('both')">Overlay + Push Back</button>
+                      <button type="button" class="native-ig-mode-btn" data-ig-mode="redirect" onclick="setNativeInstagramBlockMode('redirect')">Push Back Only</button>
+                      <button type="button" class="native-ig-mode-btn" data-ig-mode="overlay" onclick="setNativeInstagramBlockMode('overlay')">Overlay Only</button>
+                    </div>
+
+                    <div class="setting-item" style="margin-top:10px;">
+                      <div class="setting-label-col">
+                        <span class="setting-name">Usage Stats Access (PACKAGE_USAGE_STATS)</span>
+                        <span class="setting-desc">Foreground package detection</span>
+                      </div>
+                      <button type="button" class="secondary-btn small-btn native-perm-btn" data-perm-type="usage" onclick="requestNativeInstagramPermission('usage')">Grant</button>
+                    </div>
+
+                    <div class="setting-item">
+                      <div class="setting-label-col">
+                        <span class="setting-name">System Alert Overlay (SYSTEM_ALERT_WINDOW)</span>
+                        <span class="setting-desc">Full-screen feed blocking shield</span>
+                      </div>
+                      <button type="button" class="secondary-btn small-btn native-perm-btn" data-perm-type="overlay" onclick="requestNativeInstagramPermission('overlay')">Grant</button>
+                    </div>
+
+                    <div class="setting-item">
+                      <div class="setting-label-col">
+                        <span class="setting-name">Accessibility Shield (BIND_ACCESSIBILITY_SERVICE)</span>
+                        <span class="setting-desc">Instant window state interceptor</span>
+                      </div>
+                      <button type="button" class="secondary-btn small-btn native-perm-btn" data-perm-type="accessibility" onclick="requestNativeInstagramPermission('accessibility')">Enable</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 8: UNITS & LANGUAGE (PLUS APPEARANCE & BACKUP) -->
+              <div class="settings-panel" id="settings-panel-units-lang" data-panel="units-lang">
+                <div class="settings-group">
+                  <h3 class="settings-group-title" data-i18n="settings_group_preferences">Units, Language &amp; Display</h3>
+          <!-- Language Toggle: English (LTR) vs Arabic (Strict RTL) -->
+          <div class="setting-item" id="setting-item-language">
+            <div class="setting-label-col">
+              <span class="setting-name" data-i18n="lang_setting_name">Language / اللغة</span>
+              <span class="setting-desc" data-i18n="lang_setting_desc">Select English (LTR) or العربية (Strict RTL)</span>
+            </div>
+            <div class="unit-toggle lang-toggle" id="lang-toggle-group">
+              <button type="button" class="unit-btn active" id="btn-lang-en" onclick="setAppLanguage('en')">English</button>
+              <button type="button" class="unit-btn" id="btn-lang-ar" onclick="setAppLanguage('ar')">العربية</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-label-col">
+              <span class="setting-name" data-i18n="weight_unit_name">Weight Unit</span>
+              <span class="setting-desc" data-i18n="weight_unit_desc">Choose between Kilograms and Pounds</span>
+            </div>
+            <div class="unit-toggle" id="unit-toggle-group">
+              <button class="unit-btn active" data-unit="kg">KG</button>
+              <button class="unit-btn" data-unit="lbs">LBS</button>
+            </div>
+          </div>
 
           <!-- Utility 2: Workout Data Export Button -->
           <div class="setting-item" id="setting-item-export-data">
@@ -1945,8 +2320,141 @@
               <span>⬇️ Download APK</span>
             </a>
           </div>
+                </div>
+        <!-- Appearance -->
+        <div class="settings-group">
+          <h3 class="settings-group-title">Appearance</h3>
+          <div class="theme-picker" id="theme-picker">
+            <button class="theme-swatch" data-theme-id="maroon"><span class="swatch-dot" style="background:linear-gradient(135deg,#E8566F,#4A0E1C)"></span>Maroon</button>
+            <button class="theme-swatch" data-theme-id="lime"><span class="swatch-dot" style="background:linear-gradient(135deg,#d4ff1a,#1a2200)"></span>Lime</button>
+            <button class="theme-swatch" data-theme-id="ocean"><span class="swatch-dot" style="background:linear-gradient(135deg,#5CCBFA,#0A2A44)"></span>Ocean</button>
+            <button class="theme-swatch" data-theme-id="violet"><span class="swatch-dot" style="background:linear-gradient(135deg,#B79EFB,#2A1060)"></span>Violet</button>
+            <button class="theme-swatch" data-theme-id="gold"><span class="swatch-dot" style="background:linear-gradient(135deg,#FBC85A,#4A2E00)"></span>Gold</button>
+            <button class="theme-swatch" data-theme-id="crimson"><span class="swatch-dot" style="background:linear-gradient(135deg,#FF2A55,#5A0618)"></span>Crimson</button>
+            <button class="theme-swatch" data-theme-id="cyan"><span class="swatch-dot" style="background:linear-gradient(135deg,#00F0FF,#004880)"></span>Cyan</button>
+            <button class="theme-swatch" data-theme-id="emerald"><span class="swatch-dot" style="background:linear-gradient(135deg,#00E676,#004D25)"></span>Emerald</button>
+            <button class="theme-swatch" data-theme-id="orange"><span class="swatch-dot" style="background:linear-gradient(135deg,#FF6D00,#661800)"></span>Orange</button>
+            <button class="theme-swatch" data-theme-id="rose"><span class="swatch-dot" style="background:linear-gradient(135deg,#FF3377,#660024)"></span>Rose</button>
+            <button class="theme-swatch" data-theme-id="silver"><span class="swatch-dot" style="background:linear-gradient(135deg,#FFFFFF,#444444)"></span>Silver</button>
+            <!-- Premium Color Themes Row -->
+            <button class="theme-swatch" data-theme-id="obsidian"><span class="swatch-dot" style="background:linear-gradient(135deg,#8A99AD,#1A202C)"></span>Obsidian</button>
+            <button class="theme-swatch" data-theme-id="lunar"><span class="swatch-dot" style="background:linear-gradient(135deg,#FFFFFF,#94A3B8)"></span>Lunar White</button>
+            <button class="theme-swatch" data-theme-id="cosmic_purple"><span class="swatch-dot" style="background:linear-gradient(135deg,#D946EF,#4C1D95)"></span>Cosmic Purple</button>
+            <button class="theme-swatch" data-theme-id="neon_mint"><span class="swatch-dot" style="background:linear-gradient(135deg,#00FFA3,#047857)"></span>Neon Mint</button>
+          </div>
         </div>
+        <!-- iOS Install & iPhone QR Link Card -->
+        <div class="ios-install-hero-card">
+          <div class="ios-install-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.62-.75 1.04-1.8 0.93-2.84-.9.04-1.99.6-2.64 1.35-.58.65-1.08 1.72-.94 2.74 1.01.08 2.03-.5 2.65-1.25z"/>
+            </svg>
+            <span>iPhone &amp; iPad Link</span>
+          </div>
+          <h3>Open on iPhone &amp; Add to Home Screen</h3>
+          <p>Scan the Wi-Fi QR code with your iPhone camera to instantly launch MOON FITNESS OS on Safari, then add to Home Screen for fullscreen gym tracking.</p>
 
+          <button id="btn-show-qr-settings" class="primary-glow-btn full-width" style="margin: 12px 0 16px 0;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <span>Show iPhone Wi-Fi QR Code</span>
+          </button>
+          
+          <div class="ios-steps-container">
+            <div class="ios-step">
+              <div class="step-circle">1</div>
+              <div class="step-text">Tap <strong>"Show iPhone Wi-Fi QR Code"</strong> above and scan with your iPhone camera.</div>
+            </div>
+            <div class="ios-step">
+              <div class="step-circle">2</div>
+              <div class="step-text">Open the link in <strong>Safari</strong> on your iPhone.</div>
+            </div>
+            <div class="ios-step">
+              <div class="step-circle">3</div>
+              <div class="step-text">Tap the <strong>Share</strong> icon (square with arrow up) &rarr; tap <strong>"Add to Home Screen"</strong>.</div>
+            </div>
+            <div class="ios-step">
+              <div class="step-circle">4</div>
+              <div class="step-text">Tap <strong>"Add"</strong> in the top right. Done!</div>
+            </div>
+          </div>
+        </div>
+        <!-- Data Management -->
+        <div class="settings-group">
+          <h3 class="settings-group-title">Data & Backup</h3>
+          <div class="data-actions-row">
+            <button id="btn-export-data" class="secondary-btn">Backup (JSON)</button>
+            <label class="secondary-btn file-input-label">
+              Restore (JSON)
+              <input type="file" id="file-import-data" accept=".json" style="display:none">
+            </label>
+            <button id="btn-reset-demo" class="secondary-btn danger-btn">Reset All Data</button>
+          </div>
+        </div>
+              </div>
+
+              <!-- PANEL 9: HEALTH SYNC -->
+              <div class="settings-panel" id="settings-panel-health-sync" data-panel="health-sync">
+                <div class="settings-group">
+                  <div class="settings-subpanel-card">
+                    <div class="ssp-header-row">
+                      <div>
+                        <span class="ssp-kicker">BIOMETRIC TELEMETRY</span>
+                        <h3 class="ssp-title">Health Sync Integration</h3>
+                      </div>
+                      <span class="ssp-tier-pill" id="health-sync-status-pill">READY</span>
+                    </div>
+                    <p class="ssp-desc">Connect Moon Fitness OS with Apple Health (iOS) or Google Fit / Health Connect (Android) to sync workout sessions, active kilocalories, and body weight records.</p>
+
+                    <div class="setting-item">
+                      <div class="setting-label-col">
+                        <span class="setting-name">🍎 Apple Health (HealthKit)</span>
+                        <span class="setting-desc">Sync workouts, active energy &amp; resting heart rate on iPhone</span>
+                      </div>
+                      <label class="ios-switch">
+                        <input type="checkbox" id="toggle-apple-health" onchange="toggleHealthProviderSync('apple', this.checked)">
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="setting-item">
+                      <div class="setting-label-col">
+                        <span class="setting-name">💚 Google Fit &amp; Health Connect</span>
+                        <span class="setting-desc">Export resistance training volume &amp; session duration on Android</span>
+                      </div>
+                      <label class="ios-switch">
+                        <input type="checkbox" id="toggle-google-fit" onchange="toggleHealthProviderSync('google', this.checked)">
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="setting-item">
+                      <div class="setting-label-col">
+                        <span class="setting-name">⚡ Auto-Sync on Workout Completion</span>
+                        <span class="setting-desc">Automatically push completed gym logs to connected health providers</span>
+                      </div>
+                      <label class="ios-switch">
+                        <input type="checkbox" id="toggle-health-autosync" onchange="toggleHealthProviderSync('autosync', this.checked)" checked>
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+
+                    <div class="health-sync-footer-row">
+                      <span id="health-sync-last-text" class="ssp-desc" style="margin:0;">Last synced: Ready to sync</span>
+                      <button type="button" class="primary-glow-btn small-btn" onclick="syncHealthProvidersNow()">
+                        <span>🔄 Sync Now</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PANEL 10: FAQ -->
+              <div class="settings-panel" id="settings-panel-faq" data-panel="faq">
         <!-- Knowledge Base & Frequently Asked Questions (FAQ Page) -->
         <div class="settings-group" id="settings-faq-section">
           <div class="settings-faq-card">
@@ -2179,19 +2687,67 @@
           </div>
         </div>
 
-        <!-- Data Management -->
-        <div class="settings-group">
-          <h3 class="settings-group-title">Data & Backup</h3>
-          <div class="data-actions-row">
-            <button id="btn-export-data" class="secondary-btn">Backup (JSON)</button>
-            <label class="secondary-btn file-input-label">
-              Restore (JSON)
-              <input type="file" id="file-import-data" accept=".json" style="display:none">
-            </label>
-            <button id="btn-reset-demo" class="secondary-btn danger-btn">Reset All Data</button>
-          </div>
-        </div>
+              </div>
 
+              <!-- PANEL 11: REPORT A BUG -->
+              <div class="settings-panel" id="settings-panel-bug-report" data-panel="bug-report">
+                <div class="settings-group">
+                  <div class="settings-subpanel-card">
+                    <div class="ssp-header-row">
+                      <div>
+                        <span class="ssp-kicker">DIAGNOSTICS &amp; FEEDBACK</span>
+                        <h3 class="ssp-title">Report a Bug</h3>
+                      </div>
+                      <span class="ssp-tier-pill">CITADEL OPS</span>
+                    </div>
+                    <p class="ssp-desc">Encountered an issue or visual glitch? Submit a report below and our engineering log will capture it immediately.</p>
+
+                    <form id="form-settings-bug-report" onsubmit="submitSettingsBugReport(event)" class="bug-report-form">
+                      <div class="form-group">
+                        <label>Issue Area</label>
+                        <select id="bug-report-area" class="ios-select full-width">
+                          <option value="workout">Workout Hub &amp; Active Session</option>
+                          <option value="ranks">Muscle Ranks &amp; 1RM Calculator</option>
+                          <option value="coach">AI Coach (Nurv / Maryam)</option>
+                          <option value="focus">Focus Blocker &amp; Instagram DM</option>
+                          <option value="auth">Account Sign-In / Sync</option>
+                          <option value="ui">UI / Layout / Visuals</option>
+                        </select>
+                      </div>
+                      <div class="form-group" style="margin-top:10px;">
+                        <label>What happened?</label>
+                        <textarea id="bug-report-desc" class="notes-textarea" rows="4" required placeholder="Describe what you expected vs. what happened..."></textarea>
+                      </div>
+                      <button type="submit" class="primary-glow-btn full-width" style="margin-top:12px;">
+                        <span>🚀 Submit Bug Report</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PINNED USER PROFILE ROW AT THE ABSOLUTE BOTTOM -->
+          <div class="settings-pinned-profile-bar" id="settings-pinned-profile-bar" onclick="switchSettingsPanel('profile')" title="View or edit your athlete profile">
+            <div class="spb-left">
+              <div class="spb-avatar-circle" id="settings-pinned-avatar">♂</div>
+              <div class="spb-user-meta">
+                <span class="spb-user-name" id="settings-pinned-name">Athlete</span>
+                <span class="spb-user-sub" id="settings-pinned-sub">@athlete &bull; Standard</span>
+              </div>
+            </div>
+            <div class="spb-right">
+              <button type="button" class="spb-edit-btn" onclick="event.stopPropagation(); openEditProfileModal();" title="Edit Profile">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+        </div>
       </section>
 
     </main>
@@ -2769,11 +3325,11 @@
         <div class="form-group signin-access-code-group" style="margin-top: 6px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <label for="signin-access-code" style="font-size:0.75rem; color:#FFA8BA; cursor:pointer;" onclick="const el=document.getElementById('signin-access-code-wrap');el.classList.toggle('hidden');if(!el.classList.contains('hidden'))document.getElementById('signin-access-code').focus();">
-              🔑 Master Access Code <span style="font-size:0.68rem; color:#888;">(Click for Admin override)</span>
+              🔑 Admin Access
             </label>
           </div>
           <div id="signin-access-code-wrap" class="hidden" style="margin-top:4px;">
-            <input type="password" id="signin-access-code" class="ios-input" placeholder="Enter ADMIN_ACCESS_CODE" autocomplete="off">
+            <input type="password" id="signin-access-code" class="ios-input" placeholder="Enter Admin PIN" autocomplete="off">
           </div>
         </div>
         <button type="submit" class="primary-glow-btn full-width auth-submit-btn">
@@ -2883,7 +3439,7 @@
         <!-- Optional Admin Key Toggle -->
         <div class="form-group admin-key-group">
           <label>Admin Access Key (Optional for Creator Access)</label>
-          <input type="password" id="signup-adminkey" class="ios-input" placeholder="Enter key for Admin tier (MOON2026)">
+          <input type="password" id="signup-adminkey" class="ios-input" placeholder="Enter Admin PIN" autocomplete="off">
         </div>
 
         <button type="submit" class="primary-glow-btn full-width auth-submit-btn">
@@ -3306,13 +3862,13 @@
             <div class="admin-qr-label android">🤖 Android</div>
             <div id="admin-qr-android" class="admin-qr-img"></div>
             <input type="text" id="admin-qr-android-url" class="lan-url-input" readonly>
-            <div class="admin-qr-hint">Scan &rarr; APK downloads instantly &rarr; tap Open / Install</div>
+            <div class="admin-qr-hint">Scan &rarr; install guide &rarr; Download / Open App</div>
           </div>
           <div class="admin-qr-card">
             <div class="admin-qr-label ios">🍎 iPhone</div>
             <div id="admin-qr-ios" class="admin-qr-img"></div>
             <input type="text" id="admin-qr-ios-url" class="lan-url-input" readonly>
-            <div class="admin-qr-hint">Scan &rarr; opens live web app &rarr; Share &rarr; Add to Home Screen</div>
+            <div class="admin-qr-hint">Scan &rarr; install guide &rarr; Share &rarr; Add to Home Screen</div>
           </div>
         </div>
       </div>
@@ -3343,11 +3899,30 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=74"></script>
-  <script src="auth.js?v=74"></script>
-  <script src="app.js?v=74"></script>
-  <script src="camera.js?v=74"></script>
-  <script src="ranks.js?v=74"></script>
+  <!-- ========= ONE-TIME POST-SIGNUP WELCOME / DASHBOARD TUTORIAL ========= -->
+  <div id="modal-onboarding" class="modal-overlay hidden">
+    <div class="modal-card onboarding-card">
+      <div class="onboarding-title">🌙 Welcome to Moon Fitness OS</div>
+      <p class="onboarding-sub">A quick map of your dashboard:</p>
+      <ul class="onboarding-list">
+        <li><span>🏠</span><div><strong>Dashboard</strong> — your streak, stats and Cosmic Progression Map to the Maroon Moon.</div></li>
+        <li><span>🏋️</span><div><strong>Workout Hub</strong> — start a routine, log sets and build your split.</div></li>
+        <li><span>🏆</span><div><strong>Muscle Ranks</strong> — enter your best lifts to earn Bronze → Olympian ranks.</div></li>
+        <li><span>🤖</span><div><strong>AI Coach</strong> — ask for training, diet and recovery advice.</div></li>
+      </ul>
+      <div class="onboarding-note">
+        <strong>🎯 About “Goals”:</strong> the Goals cards on the startup page are <em>progress trackers, not buttons</em>.
+        They fill up automatically as you train. Use <strong>Edit Targets</strong> to change them.
+      </div>
+      <button type="button" class="primary-glow-btn full-width" onclick="window.dismissOnboarding()"><span>Let's go &rarr;</span></button>
+    </div>
+  </div>
+
+  <script src="i18n.js?v=76"></script>
+  <script src="auth.js?v=76"></script>
+  <script src="app.js?v=76"></script>
+  <script src="camera.js?v=76"></script>
+  <script src="ranks.js?v=76"></script>
 </body>
 </html>
 

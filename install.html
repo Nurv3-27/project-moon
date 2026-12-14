@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0709" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<title>Install Moon Fitness OS</title>
+<style>
+  :root { --accent:#E0506A; --bg:#0B0709; --card:#170D11; --muted:#A8979C; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    min-height:100vh; background:radial-gradient(circle at 50% -10%, #3a0f1b 0%, var(--bg) 60%);
+    color:#fff; padding:28px 18px calc(28px + env(safe-area-inset-bottom));
+    font-family:'Inter','System',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,'Cairo','Tajawal',"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  }
+  .wrap { max-width:460px; margin:0 auto; }
+  .logo { text-align:center; font-size:2.6rem; margin-bottom:6px; }
+  h1 { text-align:center; font-size:1.35rem; letter-spacing:.5px; }
+  .sub { text-align:center; color:var(--muted); font-size:.85rem; margin:6px 0 20px; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tab { flex:1; padding:10px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
+         background:transparent; color:var(--muted); font-weight:700; font-size:.85rem; cursor:pointer; }
+  .tab.active { color:#fff; border-color:var(--accent); background:rgba(224,80,106,.18); }
+  .guide { display:none; }
+  .guide.active { display:block; }
+  .step { display:flex; gap:14px; align-items:flex-start; background:var(--card);
+          border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .num { flex:0 0 32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#E8566F,#9E1B34);
+         display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .step h3 { font-size:.95rem; margin-bottom:3px; }
+  .step p { color:var(--muted); font-size:.82rem; line-height:1.45; }
+  .glyph { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px;
+           border-radius:7px; background:#1f6feb; vertical-align:middle; margin:0 2px; }
+  .glyph svg { width:15px; height:15px; stroke:#fff; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .warn { background:rgba(255,184,0,.1); border:1px solid rgba(255,184,0,.4); color:#FFD27A;
+          border-radius:14px; padding:12px 14px; font-size:.82rem; line-height:1.5; margin-bottom:12px; }
+  .cta { display:block; width:100%; margin-top:18px; padding:16px; border:0; border-radius:16px; text-align:center;
+         text-decoration:none; font-weight:800; font-size:1.02rem; color:#fff; cursor:pointer;
+         background:linear-gradient(135deg,#E8566F,#9E1B34); box-shadow:0 8px 30px rgba(224,80,106,.45); }
+  .note { text-align:center; color:var(--muted); font-size:.74rem; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">🌙</div>
+  <h1>Install Moon Fitness OS</h1>
+  <p class="sub" id="detected">Detecting your device…</p>
+
+  <div class="tabs">
+    <button class="tab" id="tab-ios" type="button">🍎 iPhone</button>
+    <button class="tab" id="tab-android" type="button">🤖 Android</button>
+  </div>
+
+  <!-- iOS -->
+  <section class="guide" id="guide-ios">
+    <div class="step"><div class="num">1</div><div>
+      <h3>Open this page in Safari</h3>
+      <p>Installing to the Home Screen only works from Safari, not from in-app browsers.</p></div></div>
+    <div class="step"><div class="num">2</div><div>
+      <h3>Tap the Share icon
+        <span class="glyph"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></span></h3>
+      <p>It's the square with an arrow at the bottom of the screen (top on iPad).</p></div></div>
+    <div class="step"><div class="num">3</div><div>
+      <h3>Select “Add to Home Screen”</h3>
+      <p>Scroll down the share sheet, tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>. Launch Moon from your Home Screen for the full-screen experience.</p></div></div>
+    <a class="cta" href="/">Open App</a>
+    <p class="note">Opens the live web app in this browser.</p>
+  </section>
+
+  <!-- Android -->
+  <section class="guide" id="guide-android">
+    <div class="warn">⚠️ <strong>Heads up:</strong> Moon Fitness OS is a custom beta app and isn't on Google Play yet, so
+      Google Play Protect may flag it as <em>“potential malware”</em>. This is expected for apps installed outside the Play Store.</div>
+    <div class="step"><div class="num">1</div><div>
+      <h3>Tap “Download App” below</h3>
+      <p>If Chrome asks “This type of file can harm your device”, tap <strong>Download anyway</strong> (or <strong>Keep</strong>).</p></div></div>
+    <div class="step"><div class="num">2</div><div>
+      <h3>Open the file &amp; allow installs</h3>
+      <p>Tap <strong>Open</strong> on the download. If prompted, allow your browser to “Install unknown apps”.</p></div></div>
+    <div class="step"><div class="num">3</div><div>
+      <h3>If Play Protect warns you</h3>
+      <p>Tap <strong>More details</strong> → <strong>Install anyway</strong>, then <strong>Open</strong>.</p></div></div>
+    <a class="cta" id="android-download" href="/api/download/android">⬇ Download / Open App</a>
+    <p class="note">Prefer not to install? <a href="/" style="color:#FFA8BA;">Use the web app instead</a>.</p>
+  </section>
+
+  <!-- Desktop / other -->
+  <section class="guide" id="guide-other">
+    <div class="step"><div class="num">📱</div><div>
+      <h3>Open this page on your phone</h3>
+      <p>Scan the QR code from the Admin Portal with your iPhone or Android camera to see install steps for your device.</p></div></div>
+    <a class="cta" href="/">Open App</a>
+  </section>
+</div>
+
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/i.test(ua);
+  var os = isIOS ? 'ios' : (isAndroid ? 'android' : 'other');
+
+  function show(which) {
+    ['ios', 'android', 'other'].forEach(function (k) {
+      document.getElementById('guide-' + k).classList.toggle('active', k === which);
+    });
+    document.getElementById('tab-ios').classList.toggle('active', which === 'ios');
+    document.getElementById('tab-android').classList.toggle('active', which === 'android');
+  }
+
+  var label = { ios: 'iPhone detected — follow the 3 steps below.',
+                android: 'Android detected — read this before downloading.',
+                other: 'Open this page on your phone to install.' };
+  document.getElementById('detected').textContent = label[os];
+  document.getElementById('tab-ios').addEventListener('click', function () { show('ios'); });
+  document.getElementById('tab-android').addEventListener('click', function () { show('android'); });
+  show(os);
+})();
+</script>
+</body>
+</html>
+

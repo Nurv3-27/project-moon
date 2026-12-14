@@ -2,3 +2,9 @@ __pycache__/
 *.bat
 moon_cert.pem
 moon_key.pem
+node_modules/
+.expo/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

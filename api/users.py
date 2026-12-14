@@ -14,15 +14,31 @@ class handler(BaseHTTPRequestHandler):
         handle_cors_options(self)
 
     def do_GET(self):
-        users = load_users()
+        users = [{k: v for k, v in u.items() if k not in ('password', 'pwHash')}
+                 for u in load_users() if isinstance(u, dict)]
         return send_response_json(self, users)
 
     def do_POST(self):
+        # Profile/stat sync only. Credentials, ids and roles are owned by the server and can never
+        # be overwritten (or created) through this endpoint - accounts are created via /api/auth/signup.
         try:
             n = int(self.headers.get('Content-Length', 0))
-            body = self.rfile.read(n)
-            with open(USERS_FILE, 'wb') as f:
-                f.write(body)
+            incoming = json.loads(self.rfile.read(n) or b'[]')
+            if not isinstance(incoming, list):
+                incoming = []
+            existing = load_users()
+            by_name = {str(u.get('username', '')).lower(): u for u in existing}
+            protected = ('password', 'pwHash', 'id', 'role', 'isAdmin', 'username')
+            for inc in incoming:
+                if not isinstance(inc, dict):
+                    continue
+                cur = by_name.get(str(inc.get('username', '')).lower())
+                if not cur:
+                    continue
+                for k, v in inc.items():
+                    if k not in protected:
+                        cur[k] = v
+            save_users(existing)
             return send_response_json(self, {'status': 'ok'})
         except Exception as e:
             return send_response_json(self, {'error': str(e)}, status=500)

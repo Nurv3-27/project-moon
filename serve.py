@@ -4,31 +4,57 @@ Moon Local Server & iPhone Host
 Serves the PWA locally so your iPhone on the same Wi-Fi can open and install it!
 """
 
+import base64
+import datetime
+import hashlib
+import hmac
 import http.server
-import socketserver
-import socket
-import webbrowser
-import os
-import sys
+import io
+import ipaddress
 import json
+import os
+import re
+import secrets
+import socket
+import socketserver
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+import webbrowser
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 try:
     os.chdir(APP_DIR)
 except Exception:
     pass
-import time
-import re
-import urllib.parse
-import urllib.request
-import tempfile
-import ssl
-import hmac
-import hashlib
-import base64
-import secrets
 
-# JWT Secret & Production Authentication Configuration
+
+def load_dotenv():
+    """Load .env key=value pairs into os.environ before reading configuration."""
+    env_file = os.path.join(APP_DIR, '.env')
+    if os.path.exists(env_file):
+        try:
+            with open(env_file, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith('#') and '=' in line:
+                        k, v = line.split('=', 1)
+                        k = k.strip()
+                        v = v.strip().strip('"').strip("'")
+                        if k and k not in os.environ:
+                            os.environ[k] = v
+        except Exception:
+            pass
+
+
+load_dotenv()
+
+# JWT Secret & Production Authentication Configuration (read after load_dotenv)
 JWT_SECRET = os.environ.get('JWT_SECRET', 'MOON_FITNESS_OS_SECURE_JWT_SECRET_2026_PRODUCTION').strip()
 SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip()
 SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '').strip()
@@ -95,34 +121,36 @@ def verify_password(plain_password, stored_password):
     # Plaintext fallback for legacy/admin bootstrap
     return plain_password == stored_password
 
-def sanitize_user(user_dict):
-    clean = dict(user_dict)
-    clean.pop('password', None)
-    return clean
-
 # Doomscroll state pushed by the app.
 STATE_FILE = os.path.join(tempfile.gettempdir(), 'moon_scroll_bank.json')
 USERS_FILE = os.path.join(tempfile.gettempdir(), 'moon_users_db.json')
 ANNOUNCEMENT_FILE = os.path.join(tempfile.gettempdir(), 'moon_announcement.json')
 
-# Load .env file if present in the app folder
-def load_dotenv():
-    env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
-    if os.path.exists(env_file):
+
+def sanitize_user(user_dict):
+    clean = dict(user_dict)
+    clean.pop('password', None)
+    clean.pop('pwHash', None)
+    return clean
+
+
+def load_users():
+    """Load and normalize USERS_FILE as a list of user dicts."""
+    if os.path.exists(USERS_FILE):
         try:
-            with open(env_file, 'r', encoding='utf-8') as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith('#') and '=' in line:
-                        k, v = line.split('=', 1)
-                        k = k.strip()
-                        v = v.strip().strip('"').strip("'")
-                        if k and k not in os.environ:
-                            os.environ[k] = v
+            with open(USERS_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return [u for u in data if isinstance(u, dict)]
         except Exception:
             pass
+    return []
 
-load_dotenv()
+
+def save_users(users):
+    """Persist USERS_FILE safely as formatted UTF-8 JSON."""
+    with open(USERS_FILE, 'w', encoding='utf-8') as f:
+        json.dump(users, f, indent=2)
 
 # Admin Access Code configuration (Secret Backdoor Passcode)
 ADMIN_ACCESS_CODE = os.environ.get('ADMIN_ACCESS_CODE', 'MOON_ADMIN_2026').strip()
@@ -157,16 +185,19 @@ def call_ai_coach_api(messages, coach=None, athlete=None):
         f"Athlete: {ath_name}. Always provide direct, contextual, and actionable guidance for the user's specific inquiry. Break advice into clear biomechanical cues or steps. Keep answers concise, high-impact, and motivating. If pain is reported, always include a joint protection modification and advise consulting a medical professional for severe pain."
     )
 
+    safe_messages = [m for m in (messages or []) if isinstance(m, dict)]
+
     # 1. Try Google Gemini API if configured
     if gemini_key:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={gemini_key}"
             gemini_contents = []
-            for m in messages:
+            for m in safe_messages:
                 role = "user" if m.get("role") == "user" else "model"
+                msg_text = m.get("content") or m.get("text") or ""
                 gemini_contents.append({
                     "role": role,
-                    "parts": [{"text": m.get("content", "")}]
+                    "parts": [{"text": msg_text}]
                 })
             payload = {
                 "system_instruction": {"parts": [{"text": system_prompt}]},
@@ -190,7 +221,11 @@ def call_ai_coach_api(messages, coach=None, athlete=None):
         try:
             url = "https://api.openai.com/v1/chat/completions"
             oai_messages = [{"role": "system", "content": system_prompt}] + [
-                {"role": m.get("role", "user"), "content": m.get("content", "")} for m in messages
+                {
+                    "role": m.get("role", "user"),
+                    "content": m.get("content") or m.get("text") or "",
+                }
+                for m in safe_messages
             ]
             payload = {
                 "model": "gpt-4o-mini",
@@ -216,19 +251,22 @@ def call_ai_coach_api(messages, coach=None, athlete=None):
     # 3. Dynamic Local Contextual Athletic Reasoning Engine (Guaranteed zero static replies)
     return {
         "ok": True,
-        "reply": generate_contextual_coach_engine(messages, coach_name, coach_gender, ath_name, athlete),
+        "reply": generate_contextual_coach_engine(safe_messages, coach_name, coach_gender, ath_name, athlete),
         "provider": "moon_dynamic_engine"
     }
 
-def generate_contextual_coach_engine(messages, coach_name, coach_gender, ath_name, athlete):
+def generate_contextual_coach_engine(messages, coach_name, coach_gender, ath_name, athlete=None):
     last_user_msg = ""
     for m in reversed(messages):
         if m.get("role") == "user":
-            last_user_msg = m.get("content", "").strip()
+            last_user_msg = (m.get("content") or m.get("text") or "").strip()
             break
     q = last_user_msg.lower()
 
-    is_male = (coach_gender == "male")
+    is_male = (str(coach_gender).lower() == "male")
+    persona_cue = "Stay relentless under mechanical tension." if is_male else "Stay disciplined with razor-sharp tempo and symmetry."
+    streak = athlete.get("streak", 0) if isinstance(athlete, dict) else 0
+    streak_note = f" (Current streak: {streak} days — protect the momentum!)" if streak else ""
     prefix = f"{coach_name}: "
 
     # Check for Pain / Injury
@@ -303,8 +341,8 @@ def generate_contextual_coach_engine(messages, coach_name, coach_gender, ath_nam
 
     # Default Dynamic Contextual Response
     return (
-        f"{prefix}Understood, {ath_name}. Regarding '{last_user_msg}':\n\n"
-        f"In Moon Fitness OS, every lift is a stepping stone toward the Maroon Moon Citadel. To conquer your current milestone:\n\n"
+        f"{prefix}Understood, {ath_name}.{streak_note} Regarding '{last_user_msg}':\n\n"
+        f"In Moon Fitness OS, every lift is a stepping stone toward the Maroon Moon Citadel. {persona_cue}\n\n"
         f"1. Target 1-2 Reps in Reserve (RIR 8-9) on your working sets.\n"
         f"2. Implement Double Progression: hit the top of your rep bracket before increasing the load by 2.5kg.\n"
         f"3. Respect your designated rest intervals (90s for accessories, 2-3 min for heavy compounds).\n\n"
@@ -336,7 +374,13 @@ def save_state(state):
     except Exception:
         pass
 
-SCROLL = {'until': 0.0, 'dm_only': True, 'active': True}
+def compute_scroll_balance(state):
+    """Return effective scroll bank (minutes) taking an active timer into account."""
+    bank = float(state.get('scroll_bank', 0.0))
+    if state.get('start_time'):
+        elapsed = max(0.0, time.time() - float(state['start_time'])) / 60.0
+        return bank - elapsed
+    return bank
 
 IG_NOSCROLL_USERSCRIPT = """// ==UserScript==
 // @name         Moon Focus - Instagram DM & Friend Reels Only (No Doomscrolling)
@@ -422,17 +466,19 @@ IG_NOSCROLL_USERSCRIPT = """// ==UserScript==
 PORT = 8080
 
 # Avoid UnicodeEncodeError on Windows consoles that can't print emoji
-try:
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-except Exception:
-    pass
+if isinstance(sys.stdout, io.TextIOWrapper):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
 
 def get_all_lan_ips():
     """Return every usable IPv4 address (VPN adapters can hide the real Wi-Fi IP)."""
     ips = []
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ip = info[4][0]
+            raw_ip = info[4][0]
+            ip = raw_ip if isinstance(raw_ip, str) else str(raw_ip)
             if not ip.startswith(('127.', '169.254.')) and ip not in ips:
                 ips.append(ip)
     except Exception:
@@ -471,12 +517,36 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
         clean = path.split('?')[0].lower()
         if clean.endswith('.apk'):
             return 'application/vnd.android.package-archive'
-        if clean.endswith('.json') or clean.endswith('manifest.json'):
-            return 'application/manifest+json'
-        t = super().guess_type(path)
+        if clean.endswith('manifest.json') or clean.endswith('.webmanifest'):
+            return 'application/manifest+json; charset=utf-8'
+        if clean.endswith('.json'):
+            return 'application/json; charset=utf-8'
+        if clean.endswith(('.js', '.mjs')):
+            return 'application/javascript; charset=utf-8'
+        if clean.endswith('.css'):
+            return 'text/css; charset=utf-8'
+        if clean.endswith(('.html', '.htm')):
+            return 'text/html; charset=utf-8'
+        t = super().guess_type(path) or 'application/octet-stream'
         if t.startswith('text/') or 'javascript' in t:
-            t += '; charset=utf-8'
+            if 'charset=' not in t:
+                t += '; charset=utf-8'
         return t
+
+    def _read_json_body(self, default=None):
+        """Safely read and decode a JSON request body bounded by Content-Length."""
+        try:
+            raw_len = int(self.headers.get('Content-Length', 0) or 0)
+        except (TypeError, ValueError):
+            raw_len = 0
+        if raw_len <= 0:
+            return {} if default is None else default
+        if raw_len > 10 * 1024 * 1024:
+            raise ValueError('Request payload exceeds 10 MB limit')
+        raw = self.rfile.read(raw_len)
+        if not raw:
+            return {} if default is None else default
+        return json.loads(raw.decode('utf-8'))
 
     def _send(self, body, ctype='text/plain; charset=utf-8', code=200):
         data = body.encode('utf-8')
@@ -484,12 +554,15 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
         self.end_headers()
 
     def do_GET(self):
@@ -509,12 +582,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                     state['start_time'] = None
                     save_state(state)
                 if 'format' in qs and qs['format'][0] == 'json':
-                    bank = float(state.get('scroll_bank', 0.0))
-                    if state.get('start_time'):
-                        elapsed = max(0.0, time.time() - float(state['start_time'])) / 60.0
-                        effective_balance = bank - elapsed
-                    else:
-                        effective_balance = bank
+                    effective_balance = compute_scroll_balance(state)
                     is_focus_blocked = state.get('focus_blocked', False)
                     allowed = (effective_balance > 0) and (not is_focus_blocked)
                     data = {
@@ -529,13 +597,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             except Exception:
                 pass
 
-            bank = float(state.get('scroll_bank', 0.0))
-            if state.get('start_time'):
-                elapsed = max(0.0, time.time() - float(state['start_time'])) / 60.0
-                effective_balance = bank - elapsed
-            else:
-                effective_balance = bank
-
+            effective_balance = compute_scroll_balance(state)
             is_focus_blocked = state.get('focus_blocked', False)
             resp = 'allowed' if (effective_balance > 0 and not is_focus_blocked) else 'dm_only'
             return self._send(resp, ctype='text/plain; charset=utf-8')
@@ -599,13 +661,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             
             payload = verify_jwt_token(token)
             if payload:
-                users = []
-                if os.path.exists(USERS_FILE):
-                    try:
-                        with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                            users = json.load(f)
-                    except Exception:
-                        pass
+                users = load_users()
                 user_obj = None
                 user_id = payload.get('sub')
                 username = payload.get('username')
@@ -629,13 +685,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
         if clean == '/api/leaderboard':
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             gender_filter = (qs.get('gender') or ['both'])[0].strip().lower()
-            users = []
-            if os.path.exists(USERS_FILE):
-                try:
-                    with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                        users = json.load(f)
-                except Exception:
-                    pass
+            users = load_users()
             athletes = []
             for u in users:
                 g = u.get('gender', 'male')
@@ -649,13 +699,8 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             }), ctype='application/json; charset=utf-8')
 
         if clean == '/api/users':
-            if os.path.exists(USERS_FILE):
-                try:
-                    with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                        return self._send(f.read(), ctype='application/json; charset=utf-8')
-                except Exception:
-                    pass
-            return self._send('[]', ctype='application/json; charset=utf-8')
+            data = [sanitize_user(u) for u in load_users()]
+            return self._send(json.dumps(data), ctype='application/json; charset=utf-8')
 
         if clean == '/api/announcement':
             if os.path.exists(ANNOUNCEMENT_FILE):
@@ -667,8 +712,9 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             return self._send('{"message":""}', ctype='application/json; charset=utf-8')
 
         if clean == '/api/download/android':
+            apk_candidates = ('downloads/moon-fitness.apk', 'moon-fitness-release.apk', 'moon-fitness-v1.0-release.apk')
             apk_path = None
-            for name in ('downloads/moon-fitness.apk', 'moon-fitness-release.apk', 'moon-fitness-v1.0-release.apk'):
+            for name in apk_candidates:
                 cand = os.path.join(APP_DIR, name)
                 if os.path.isfile(cand):
                     apk_path = cand
@@ -684,12 +730,15 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.end_headers()
-            with open(apk_path, 'rb') as f:
-                while True:
-                    chunk = f.read(65536)
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
+            try:
+                with open(apk_path, 'rb') as f:
+                    while True:
+                        chunk = f.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
             return
 
         if clean == '/api/distribution':
@@ -702,11 +751,16 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                     public = f'http://{get_lan_ip()}:{PORT}'
                 else:
                     public = f'{proto}://{host}'
-            apk_ready = any(os.path.isfile(os.path.join(APP_DIR, n)) for n in ('downloads/moon-fitness.apk', 'moon-fitness-release.apk'))
+            apk_ready = any(
+                os.path.isfile(os.path.join(APP_DIR, n))
+                for n in ('downloads/moon-fitness.apk', 'moon-fitness-release.apk', 'moon-fitness-v1.0-release.apk')
+            )
+            live_app_url = f'{public}/install'
             return self._send(json.dumps({
                 'ok': True,
-                'androidUrl': f'{public}/downloads/moon-fitness.apk',
-                'iosUrl': f'{public}/',
+                'androidUrl': live_app_url,
+                'iosUrl': live_app_url,
+                'installUrl': live_app_url,
                 'apkAvailable': apk_ready
             }), ctype='application/json; charset=utf-8')
 
@@ -719,10 +773,9 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                 'scrollUrl': f'http://{ip}:{PORT}/api/scroll'
             }), ctype='application/json; charset=utf-8')
         if clean == '/api/launch-noscroll-ig':
-            ext_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moon_antiscroll_extension')
+            ext_dir = os.path.join(APP_DIR, 'moon_antiscroll_extension')
             launched = False
             try:
-                import subprocess
                 candidates = [
                     r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
                     r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
@@ -743,10 +796,11 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                 pass
             return self._send(json.dumps({'ok': launched, 'path': ext_dir}), ctype='application/json; charset=utf-8')
         if clean == '/api/open-extension-folder':
-            ext_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moon_antiscroll_extension')
+            ext_dir = os.path.join(APP_DIR, 'moon_antiscroll_extension')
             try:
-                if hasattr(os, 'startfile') and os.path.isdir(ext_dir):
-                    os.startfile(ext_dir)
+                startfile_fn = getattr(os, 'startfile', None)
+                if callable(startfile_fn) and os.path.isdir(ext_dir):
+                    startfile_fn(ext_dir)
             except Exception:
                 pass
             return self._send(json.dumps({'ok': True, 'path': ext_dir}), ctype='application/json; charset=utf-8')
@@ -767,18 +821,18 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             return self._send(json.dumps({'shortcode': shortcode}), ctype='application/json; charset=utf-8')
         if clean == '/ig-noscroll.user.js':
             try:
-                with open('ig-noscroll.user.js', 'r', encoding='utf-8') as f:
+                with open(os.path.join(APP_DIR, 'ig-noscroll.user.js'), 'r', encoding='utf-8') as f:
                     return self._send(f.read(), ctype='application/javascript; charset=utf-8')
             except Exception:
                 return self._send(IG_NOSCROLL_USERSCRIPT, ctype='application/javascript; charset=utf-8')
         if clean in ('/ig_webview_injection.js', '/api/ig_webview_injection.js'):
             try:
-                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ig_webview_injection.js'), 'r', encoding='utf-8') as f:
+                with open(os.path.join(APP_DIR, 'ig_webview_injection.js'), 'r', encoding='utf-8') as f:
                     return self._send(f.read(), ctype='application/javascript; charset=utf-8')
             except Exception:
                 pass
         if clean in ('/startup.mp3', '/audio/startup.mp3'):
-            mp3_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'startup.mp3')
+            mp3_path = os.path.join(APP_DIR, 'startup.mp3')
             if os.path.exists(mp3_path):
                 try:
                     with open(mp3_path, 'rb') as f:
@@ -788,13 +842,18 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                     self.send_header('Content-Length', str(len(data)))
                     self.send_header('Accept-Ranges', 'bytes')
                     self.send_header('Cache-Control', 'public, max-age=86400')
-                    self.send_header('Access-Control-Allow-Origin', '*')
                     self.end_headers()
-                    return self.wfile.write(data)
+                    try:
+                        self.wfile.write(data)
+                    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                        pass
+                    return
                 except Exception:
                     pass
         if clean in ('/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'):
             self.path = '/apple-touch-icon.png'
+        elif clean in ('/install', '/install/'):
+            self.path = '/install.html'
         elif clean == '/favicon.ico':
             self.path = '/apple-touch-icon.png'
         return super().do_GET()
@@ -805,9 +864,8 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             state = load_state()
             state['start_time'] = time.time()
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                if n > 0:
-                    body = json.loads(self.rfile.read(n) or b'{}')
+                body = self._read_json_body({})
+                if isinstance(body, dict):
                     if 'bank' in body:
                         state['scroll_bank'] = float(body['bank'])
                     elif 'scroll_bank' in body:
@@ -838,38 +896,39 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
         if clean == '/api/scroll':
             state = load_state()
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                body = json.loads(self.rfile.read(n) or b'{}')
-                if 'remainingSeconds' in body:
-                    state['scroll_bank'] = round(float(body['remainingSeconds']) / 60.0, 2)
-                elif 'scroll_bank' in body:
-                    state['scroll_bank'] = float(body['scroll_bank'])
-                elif 'bank' in body:
-                    state['scroll_bank'] = float(body['bank'])
+                body = self._read_json_body({})
+                if isinstance(body, dict):
+                    if 'remainingSeconds' in body:
+                        state['scroll_bank'] = round(float(body['remainingSeconds']) / 60.0, 2)
+                    elif 'scroll_bank' in body:
+                        state['scroll_bank'] = float(body['scroll_bank'])
+                    elif 'bank' in body:
+                        state['scroll_bank'] = float(body['bank'])
 
-                if 'start_time' in body:
-                    state['start_time'] = body['start_time']
-                if 'focusBlocked' in body:
-                    state['focus_blocked'] = bool(body['focusBlocked'])
-                if 'instantActive' in body:
-                    state['instant_block'] = bool(body['instantActive'])
-                if 'blockedApps' in body:
-                    state['blocked_apps'] = list(body['blockedApps'])
-                if 'dmOnly' in body:
-                    state['dm_only'] = bool(body['dmOnly'])
-                save_state(state)
+                    if 'start_time' in body:
+                        state['start_time'] = body['start_time']
+                    if 'focusBlocked' in body:
+                        state['focus_blocked'] = bool(body['focusBlocked'])
+                    if 'instantActive' in body:
+                        state['instant_block'] = bool(body['instantActive'])
+                    if 'blockedApps' in body and isinstance(body['blockedApps'], list):
+                        state['blocked_apps'] = list(body['blockedApps'])
+                    if 'dmOnly' in body:
+                        state['dm_only'] = bool(body['dmOnly'])
+                    save_state(state)
             except Exception:
                 pass
 
-            bank = float(state.get('scroll_bank', 0.0))
-            is_blocked = state.get('focus_blocked', False) or (bank <= 0)
+            effective_balance = compute_scroll_balance(state)
+            is_blocked = state.get('focus_blocked', False) or (effective_balance <= 0)
             resp = 'dm_only' if is_blocked else 'allowed'
             return self._send(resp, ctype='text/plain; charset=utf-8')
 
         if clean == '/api/coach-chat':
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                payload = json.loads(self.rfile.read(n) or b'{}')
+                payload = self._read_json_body({})
+                if not isinstance(payload, dict):
+                    payload = {}
                 messages = payload.get('messages', [])
                 coach = payload.get('coach', {})
                 athlete = payload.get('athlete', {})
@@ -885,20 +944,14 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
 
         if clean in ('/api/auth/admin-override', '/api/admin/override'):
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                payload = json.loads(self.rfile.read(n) or b'{}')
+                payload = self._read_json_body({})
+                if not isinstance(payload, dict):
+                    payload = {}
                 code = payload.get('code') or payload.get('accessCode') or payload.get('password') or ''
                 username = (payload.get('username') or payload.get('identifier') or 'admin').strip().lower()
 
                 if verify_admin_passcode(code):
-                    users = []
-                    if os.path.exists(USERS_FILE):
-                        try:
-                            with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                                users = json.load(f)
-                        except Exception:
-                            pass
-                    
+                    users = load_users()
                     found = False
                     user_obj = None
                     for u in users:
@@ -928,8 +981,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                         }
                         users.insert(0, user_obj)
 
-                    with open(USERS_FILE, 'w', encoding='utf-8') as f:
-                        json.dump(users, f, indent=2)
+                    save_users(users)
 
                     jwt_token = create_jwt_token({
                         'sub': user_obj.get('id', 'usr_admin'),
@@ -959,8 +1011,9 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
 
         if clean == '/api/auth/signup':
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                payload = json.loads(self.rfile.read(n) or b'{}')
+                payload = self._read_json_body({})
+                if not isinstance(payload, dict):
+                    payload = {}
                 username = (payload.get('username') or '').strip().lower()
                 display_name = (payload.get('displayName') or payload.get('name') or username).strip()
                 password = payload.get('password') or ''
@@ -975,14 +1028,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                 if not password or len(password) < 4:
                     return self._send(json.dumps({'ok': False, 'error': 'Password must be at least 4 characters.'}), code=400, ctype='application/json; charset=utf-8')
 
-                users = []
-                if os.path.exists(USERS_FILE):
-                    try:
-                        with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                            users = json.load(f)
-                    except Exception:
-                        pass
-
+                users = load_users()
                 for u in users:
                     if u.get('username', '').lower() == username:
                         return self._send(json.dumps({'ok': False, 'error': f'Username "@{username}" is already taken.'}), code=409, ctype='application/json; charset=utf-8')
@@ -1007,8 +1053,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                 }
 
                 users.insert(0, new_user)
-                with open(USERS_FILE, 'w', encoding='utf-8') as f:
-                    json.dump(users, f, indent=2)
+                save_users(users)
 
                 jwt_token = create_jwt_token({
                     'sub': new_user['id'],
@@ -1029,23 +1074,16 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
 
         if clean == '/api/auth/login':
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                payload = json.loads(self.rfile.read(n) or b'{}')
+                payload = self._read_json_body({})
+                if not isinstance(payload, dict):
+                    payload = {}
                 identifier = (payload.get('identifier') or payload.get('username') or '').strip().lower()
                 password = payload.get('password') or ''
                 access_code = payload.get('accessCode') or payload.get('code') or ''
 
                 # Admin backdoor bypass
                 if verify_admin_passcode(password) or verify_admin_passcode(access_code) or verify_admin_passcode(identifier):
-                    # Redirect to admin-override logic
-                    pass_code = password if verify_admin_passcode(password) else (access_code if verify_admin_passcode(access_code) else identifier)
-                    users = []
-                    if os.path.exists(USERS_FILE):
-                        try:
-                            with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                                users = json.load(f)
-                        except Exception:
-                            pass
+                    users = load_users()
                     user_obj = None
                     target_name = identifier if (identifier and not verify_admin_passcode(identifier)) else 'admin'
                     for u in users:
@@ -1073,8 +1111,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                             'prs': {}
                         }
                         users.insert(0, user_obj)
-                    with open(USERS_FILE, 'w', encoding='utf-8') as f:
-                        json.dump(users, f, indent=2)
+                    save_users(users)
 
                     token = create_jwt_token({
                         'sub': user_obj['id'],
@@ -1095,13 +1132,7 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
                 if not identifier or not password:
                     return self._send(json.dumps({'ok': False, 'error': 'Username/email and password required.'}), code=400, ctype='application/json; charset=utf-8')
 
-                users = []
-                if os.path.exists(USERS_FILE):
-                    try:
-                        with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                            users = json.load(f)
-                    except Exception:
-                        pass
+                users = load_users()
 
                 matched_user = None
                 for u in users:
@@ -1135,24 +1166,38 @@ class MoonHandler(http.server.SimpleHTTPRequestHandler):
             return self._send(json.dumps({'ok': True, 'message': 'Logged out successfully.'}), ctype='application/json; charset=utf-8')
 
         if clean == '/api/users':
+            # Profile/stat sync only: credentials, ids and roles are server-owned and never overwritten.
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                body = self.rfile.read(n)
-                with open(USERS_FILE, 'wb') as f:
-                    f.write(body)
+                incoming = self._read_json_body([])
+                if not isinstance(incoming, list):
+                    incoming = []
+                existing = load_users()
+                by_name = {str(u.get('username', '')).lower(): u for u in existing}
+                protected = ('password', 'pwHash', 'id', 'role', 'isAdmin', 'username')
+                for inc in incoming:
+                    if not isinstance(inc, dict):
+                        continue
+                    cur = by_name.get(str(inc.get('username', '')).lower())
+                    if not cur:
+                        continue
+                    for k, v in inc.items():
+                        if k not in protected:
+                            cur[k] = v
+                save_users(existing)
                 return self._send('{"status":"ok"}', ctype='application/json; charset=utf-8')
             except Exception as e:
-                return self._send(f'{{"error":"{e}"}}', code=500, ctype='application/json; charset=utf-8')
+                return self._send(json.dumps({'error': str(e)}), code=500, ctype='application/json; charset=utf-8')
 
         if clean == '/api/announcement':
             try:
-                n = int(self.headers.get('Content-Length', 0))
-                body = self.rfile.read(n)
-                with open(ANNOUNCEMENT_FILE, 'wb') as f:
-                    f.write(body)
+                payload = self._read_json_body({})
+                if not isinstance(payload, dict):
+                    payload = {'message': str(payload)}
+                with open(ANNOUNCEMENT_FILE, 'w', encoding='utf-8') as f:
+                    json.dump(payload, f)
                 return self._send('{"status":"ok"}', ctype='application/json; charset=utf-8')
             except Exception as e:
-                return self._send(f'{{"error":"{e}"}}', code=500, ctype='application/json; charset=utf-8')
+                return self._send(json.dumps({'error': str(e)}), code=500, ctype='application/json; charset=utf-8')
 
         self._send('not found', code=404)
 
@@ -1160,33 +1205,39 @@ HTTPS_PORT = 8443
 
 def ensure_cert(ips):
     """Create a self-signed cert (needed: browsers only allow camera on HTTPS)."""
-    cert, key = 'moon_cert.pem', 'moon_key.pem'
+    cert = os.path.join(APP_DIR, 'moon_cert.pem')
+    key = os.path.join(APP_DIR, 'moon_key.pem')
     if os.path.exists(cert) and os.path.exists(key):
         return cert, key
     try:
-        import datetime, ipaddress
         from cryptography import x509
         from cryptography.x509.oid import NameOID
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
         k = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, u'Moon')])
-        san = [x509.DNSName(u'localhost')] + [x509.IPAddress(ipaddress.ip_address(i)) for i in ips]
-        now = datetime.datetime.utcnow()
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Moon')])
+        san = [x509.DNSName('localhost'), x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]
+        for i in ips:
+            try:
+                san.append(x509.IPAddress(ipaddress.ip_address(i)))
+            except ValueError:
+                continue
+        now = datetime.datetime.now(datetime.timezone.utc)
         c = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
              .public_key(k.public_key()).serial_number(x509.random_serial_number())
              .not_valid_before(now - datetime.timedelta(days=1))
              .not_valid_after(now + datetime.timedelta(days=825))
              .add_extension(x509.SubjectAlternativeName(san), critical=False)
              .sign(k, hashes.SHA256()))
-        open(cert, 'wb').write(c.public_bytes(serialization.Encoding.PEM))
-        open(key, 'wb').write(k.private_bytes(serialization.Encoding.PEM,
-            serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
+        with open(cert, 'wb') as f:
+            f.write(c.public_bytes(serialization.Encoding.PEM))
+        with open(key, 'wb') as f:
+            f.write(k.private_bytes(serialization.Encoding.PEM,
+                serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
         return cert, key
     except Exception:
         pass
     try:
-        import subprocess
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key,
                         '-out', cert, '-days', '825', '-subj', '/CN=Moon'],
                        check=True, capture_output=True)
@@ -1199,9 +1250,10 @@ def start_https(handler, ips):
     pair = ensure_cert(ips)
     if not pair:
         return None
-    import ssl, threading
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(*pair)
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    socketserver.ThreadingTCPServer.daemon_threads = True
     for p in range(HTTPS_PORT, HTTPS_PORT + 20):
         try:
             srv = socketserver.ThreadingTCPServer(("0.0.0.0", p), handler)
@@ -1214,9 +1266,6 @@ def start_https(handler, ips):
 
 def run():
     global PORT
-    # Ensure working directory is the script folder
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    
     lan_ip = get_lan_ip()
     all_ips = get_all_lan_ips()
     if lan_ip not in all_ips:

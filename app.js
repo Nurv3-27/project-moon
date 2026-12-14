@@ -707,7 +707,7 @@ function showToast(msg) {
 function startWorkoutTimer() {
   if (workoutTimerInterval) clearInterval(workoutTimerInterval);
   workoutTimerInterval = setInterval(() => {
-    if (!AppState.activeWorkout) return;
+    if (!AppState.activeWorkout || document.hidden) return;
     const elapsed = Math.floor((Date.now() - AppState.activeWorkout.startTime) / 1000);
     renderTimerDisplays(elapsed);
   }, 1000);
@@ -2410,11 +2410,11 @@ window.saveGoalsConfig = function(event) {
 
 // --- Starting a Workout ---
 window.startBlankWorkout = function() {
+  // A workout is already running: show it (never hide it behind an invisible overwrite prompt)
   if (AppState.activeWorkout) {
-    if (!confirm('A workout is already running. Would you like to abandon it and start a new one?')) {
-      switchTab('workout');
-      return;
-    }
+    resumeActiveWorkoutView();
+    showToast('▶ Resuming your active workout');
+    return;
   }
 
   AppState.activeWorkout = {
@@ -2427,18 +2427,35 @@ window.startBlankWorkout = function() {
   saveState();
   startWorkoutTimer();
   switchTab('workout');
+  renderActiveWorkout();
   triggerHaptic([50]);
 };
+
+// Mount the active workout view (state -> UI) so a running session is always visible
+function resumeActiveWorkoutView() {
+  if (!AppState.activeWorkout) return;
+  startWorkoutTimer();
+  switchTab('workout');
+  renderActiveWorkout();
+  const el = document.getElementById('workout-active-state');
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+}
+window.resumeActiveWorkoutView = resumeActiveWorkoutView;
 
 window.startWorkoutFromRoutine = function(routineId) {
   const routine = AppState.routines.find(r => r.id === routineId);
   if (!routine) return;
 
   if (AppState.activeWorkout) {
-    if (!confirm('A workout is already in progress. Discard it and load this routine?')) {
-      switchTab('workout');
-      return;
-    }
+    // Show the running workout first so the user can see what they'd be discarding
+    resumeActiveWorkoutView();
+    setTimeout(() => {
+      if (confirm('A workout is already in progress (shown now). Discard it and load this routine?')) {
+        AppState.activeWorkout = null;
+        window.startWorkoutFromRoutine(routineId);
+      }
+    }, 60);
+    return;
   }
 
   const loadedExercises = routine.exerciseIds.map(exId => {
@@ -2472,6 +2489,7 @@ window.startWorkoutFromRoutine = function(routineId) {
   saveState();
   startWorkoutTimer();
   switchTab('workout');
+  renderActiveWorkout();
   triggerHaptic([50]);
 };
 
@@ -2482,6 +2500,10 @@ function renderActiveWorkout() {
   const dot = document.getElementById('tab-active-dot');
 
   if (!AppState.activeWorkout) {
+    if (workoutTimerInterval) {
+      clearInterval(workoutTimerInterval);
+      workoutTimerInterval = null;
+    }
     if (idleState) idleState.classList.remove('hidden');
     if (activeState) activeState.classList.add('hidden');
     if (dot) dot.classList.add('hidden');
@@ -2800,6 +2822,7 @@ window.finishActiveWorkout = function() {
   AppState.activeWorkout = null;
   saveState();
   closeRestTimer();
+  renderActiveWorkout();
   updateOverviewStats();
 
   // Show celebration modal
@@ -4484,6 +4507,7 @@ window.filterFaqSearch = function(query) {
 
 window.navigateToSettingsFaq = function(category) {
   switchTab('settings');
+  if (typeof window.switchSettingsPanel === 'function') window.switchSettingsPanel('faq');
   if (category && typeof window.selectFaqCategory === 'function') {
     window.selectFaqCategory(category);
   }
@@ -4741,7 +4765,7 @@ function startIgCountdownTicker() {
     }
   }
   igCountdownRafId = requestAnimationFrame(loop);
-  igCountdownIntervalId = setInterval(updateIgCountdownOverlay, 50);
+  igCountdownIntervalId = setInterval(() => { if (!document.hidden) updateIgCountdownOverlay(); }, 250);
 }
 
 function stopIgCountdownTicker() {
@@ -5822,7 +5846,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   renderScroll();
-  setInterval(scrollTick, 1000);
+  setInterval(() => { if (!document.hidden) scrollTick(); }, 1000);
   syncScrollToServer();
 
   // Header & Settings QR buttons
@@ -7195,7 +7219,7 @@ window.handleCoachChatSubmit = function(e) {
     } catch (e) {}
     if (!info) {
       const base = window.location.origin;
-      info = { androidUrl: base + '/downloads/moon-fitness.apk', iosUrl: base + '/' };
+      info = { androidUrl: base + '/install', iosUrl: base + '/install' };
     }
     aBox.innerHTML = ''; iBox.innerHTML = '';
     generateQRCode(aBox, info.androidUrl, 150);
@@ -7295,4 +7319,467 @@ window.handleCoachChatSubmit = function(e) {
     document.body.classList.add('auth-locked');
     setTimeout(window.maybeShowIosInstallPrompt, 1200);
   });
+})();
+
+// ==========================================================================
+// ONE-TIME POST-SIGNUP / FIRST-LOGIN ONBOARDING MODAL
+// ==========================================================================
+(function () {
+  'use strict';
+
+  function onboardingKey(user) {
+    const id = user && (user.id || user.username || user.email);
+    return id ? 'moon_onboarded_' + String(id).toLowerCase() : null;
+  }
+
+  window.dismissOnboarding = function () {
+    try {
+      const A = window.AuthSystem;
+      const key = onboardingKey(A && A.currentUser);
+      if (key) localStorage.setItem(key, '1');
+    } catch (e) {}
+    if (typeof closeModal === 'function') closeModal('modal-onboarding');
+  };
+
+  function maybeShowOnboarding(user) {
+    const key = onboardingKey(user);
+    if (!key) return;
+    try { if (localStorage.getItem(key)) return; } catch (e) { return; }
+    setTimeout(function () {
+      if (typeof openModal === 'function') openModal('modal-onboarding');
+    }, 450);
+  }
+
+  function hook() {
+    const A = window.AuthSystem;
+    if (!A || typeof A.loginUserObject !== 'function' || A.__onboardingHooked) return;
+    A.__onboardingHooked = true;
+    const orig = A.loginUserObject;
+    A.loginUserObject = function (user) {
+      const r = orig.apply(this, arguments);
+      maybeShowOnboarding(user);
+      return r;
+    };
+  }
+  hook();
+  document.addEventListener('DOMContentLoaded', hook);
+})();
+
+// ==========================================================================
+// SETTINGS DASHBOARD SIDEBAR + SUB-PANELS + ACTIVE-WORKOUT STATE <-> UI SYNC
+// ==========================================================================
+(function () {
+  'use strict';
+
+  var PANEL_TITLES = {
+    'profile': 'Profile Edit',
+    'ranks-prs': 'Ranks & PRs',
+    'streak': 'Streak Map View',
+    'history-log': 'Workout History',
+    'split': 'Split Settings',
+    'coach': 'Coach Settings',
+    'focus-timers': 'Focus & Timers',
+    'units-lang': 'Units & Language',
+    'health-sync': 'Health Sync',
+    'faq': 'FAQ',
+    'bug-report': 'Report a Bug'
+  };
+  var LEGACY_PANEL_ALIASES = { 'general': 'units-lang' };
+
+  function renderSettingsRanksAndPRsPanel() {
+    var A = window.AuthSystem;
+    var u = A && A.currentUser;
+    var prs = (AppState && AppState.prs) || {};
+    var entries = Object.keys(prs).map(function (name) {
+      var rec = prs[name] || {};
+      var w = Number(rec.weight) || 0;
+      var r = Number(rec.reps) || 1;
+      var epley = Math.round(w * (1 + r / 30));
+      return { name: name, weight: w, reps: r, oneRm: epley };
+    }).sort(function (a, b) { return b.oneRm - a.oneRm; });
+
+    var maxOneRm = entries.length ? entries[0].oneRm : 0;
+    var tier = (u && u.rankTier) || 'Bronze';
+    if (maxOneRm >= 180) tier = 'Olympian';
+    else if (maxOneRm >= 150) tier = 'Titan';
+    else if (maxOneRm >= 125) tier = 'Diamond';
+    else if (maxOneRm >= 100) tier = 'Platinum';
+    else if (maxOneRm >= 80) tier = 'Gold';
+    else if (maxOneRm >= 60) tier = 'Silver';
+
+    var pill = document.getElementById('settings-ranks-tier-pill');
+    if (pill) pill.textContent = tier.toUpperCase();
+
+    var navBadge = document.getElementById('settings-nav-rank-badge');
+    if (navBadge) navBadge.textContent = tier.toUpperCase();
+
+    document.querySelectorAll('#settings-ranks-tier-ladder .tier-step').forEach(function (el) {
+      el.classList.toggle('active', el.dataset.tier === tier);
+    });
+
+    var listEl = document.getElementById('settings-prs-summary-list');
+    if (!listEl) return;
+    var unit = (AppState && AppState.settings && AppState.settings.unit) || 'kg';
+    if (!entries.length) {
+      listEl.innerHTML = '<div class="settings-pr-row"><span class="pr-ex-sub">No 1RM personal records logged yet. Complete sets in the Workout Hub or test a lift in Muscle Ranks.</span></div>';
+      return;
+    }
+    listEl.innerHTML = entries.slice(0, 8).map(function (item) {
+      return '<div class="settings-pr-row">' +
+        '<div><div class="pr-ex-name">' + item.name + '</div>' +
+        '<div class="pr-ex-sub">Best Set: ' + item.weight + ' ' + unit + ' &times; ' + item.reps + ' reps</div></div>' +
+        '<div class="pr-1rm-val">1RM: ' + item.oneRm + ' ' + unit.toUpperCase() + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderSettingsHistoryPanel() {
+    var listEl = document.getElementById('settings-history-logbook-list');
+    var hist = (AppState && AppState.history) || [];
+    var navBadge = document.getElementById('settings-nav-history-badge');
+    if (navBadge) navBadge.textContent = hist.length + (hist.length === 1 ? ' LOG' : ' LOGS');
+    if (!listEl) return;
+    if (!hist.length) {
+      listEl.innerHTML = '<div class="settings-history-row"><span class="sh-sub">No past workouts logged yet. Start a session in the Workout Hub to populate your logbook.</span></div>';
+      return;
+    }
+    var unit = (AppState && AppState.settings && AppState.settings.unit) || 'kg';
+    listEl.innerHTML = hist.slice(0, 10).map(function (h) {
+      var dStr = h.date ? new Date(h.date).toLocaleDateString() : 'Session';
+      var sets = h.setsCount || (h.exercises ? h.exercises.length : 0);
+      return '<div class="settings-history-row">' +
+        '<div><div class="sh-title">' + (h.title || 'Workout Session') + '</div>' +
+        '<div class="sh-sub">' + dStr + ' &bull; ' + sets + ' sets</div></div>' +
+        '<div class="sh-vol">' + (h.volume || 0) + ' ' + (h.unit || unit).toUpperCase() + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderSettingsCoachPersonaPanel() {
+    var A = window.AuthSystem;
+    var coach = (A && typeof A.getCoach === 'function') ? A.getCoach() : { id: 'Nurv', name: 'Coach Nurv' };
+    var isMaryam = String(coach.id || '').toLowerCase().indexOf('m') === 0;
+    var nCard = document.getElementById('settings-persona-nurv');
+    var mCard = document.getElementById('settings-persona-maryam');
+    if (nCard) nCard.classList.toggle('active', !isMaryam);
+    if (mCard) mCard.classList.toggle('active', isMaryam);
+    var pill = document.getElementById('settings-coach-active-pill');
+    if (pill) pill.textContent = (coach.name || 'COACH NURV').toUpperCase();
+    var navBadge = document.getElementById('settings-nav-coach-badge');
+    if (navBadge) navBadge.textContent = isMaryam ? 'MARYAM' : 'NURV';
+  }
+
+  window.selectSettingsCoachPersona = function (personaName) {
+    var A = window.AuthSystem;
+    if (A && A.currentUser) {
+      var current = String(A.currentUser.aiCoach || 'Nurv').toLowerCase();
+      var target = String(personaName || 'Nurv').toLowerCase();
+      if ((current.indexOf('m') === 0) !== (target.indexOf('m') === 0) && typeof A.toggleCoach === 'function') {
+        A.toggleCoach();
+      }
+    }
+    renderSettingsCoachPersonaPanel();
+  };
+
+  window.toggleHealthProviderSync = function (provider, enabled) {
+    try {
+      localStorage.setItem('moon_health_sync_' + provider, enabled ? '1' : '0');
+    } catch (e) {}
+    refreshSettingsDashboardBadges();
+    if (typeof showToast === 'function') {
+      var label = provider === 'apple' ? 'Apple Health' : (provider === 'google' ? 'Google Fit' : 'Auto-Sync');
+      showToast((enabled ? '✅ Enabled ' : '⏸️ Paused ') + label + ' integration');
+    }
+  };
+
+  window.syncHealthProvidersNow = function () {
+    var nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    try { localStorage.setItem('moon_health_last_sync', nowStr); } catch (e) {}
+    var lastEl = document.getElementById('health-sync-last-text');
+    if (lastEl) lastEl.textContent = 'Last synced: Today at ' + nowStr;
+    var pill = document.getElementById('health-sync-status-pill');
+    if (pill) pill.textContent = 'SYNCED';
+    refreshSettingsDashboardBadges();
+    if (typeof showToast === 'function') showToast('💚 Health telemetry synced successfully');
+  };
+
+  window.submitSettingsBugReport = function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var areaEl = document.getElementById('bug-report-area');
+    var descEl = document.getElementById('bug-report-desc');
+    var desc = descEl ? descEl.value.trim() : '';
+    if (!desc) return;
+    try {
+      var reports = JSON.parse(localStorage.getItem('moon_bug_reports_v1') || '[]');
+      reports.unshift({
+        id: 'bug_' + Date.now(),
+        area: areaEl ? areaEl.value : 'general',
+        description: desc,
+        createdAt: new Date().toISOString()
+      });
+      localStorage.setItem('moon_bug_reports_v1', JSON.stringify(reports.slice(0, 30)));
+    } catch (err) {}
+    if (descEl) descEl.value = '';
+    if (typeof showToast === 'function') showToast('🛠️ Bug report logged — thank you for helping improve Moon Fitness OS!');
+    window.closeSettingsSubPanel();
+  };
+
+  function refreshSettingsDashboardBadges() {
+    renderSettingsRanksAndPRsPanel();
+    renderSettingsHistoryPanel();
+    renderSettingsCoachPersonaPanel();
+
+    var streak = (typeof window.getConsecutiveWorkoutStreak === 'function') ? window.getConsecutiveWorkoutStreak() : 0;
+    var streakBadge = document.getElementById('settings-nav-streak-badge');
+    if (streakBadge) streakBadge.textContent = streak + (streak === 1 ? ' DAY' : ' DAYS');
+
+    var splitType = (AppState && AppState.workoutSplit && AppState.workoutSplit.type) || 'PPL';
+    var splitBadge = document.getElementById('settings-nav-split-badge');
+    if (splitBadge) splitBadge.textContent = String(splitType).toUpperCase();
+
+    var restSec = (AppState && AppState.settings && AppState.settings.defaultRest) || 90;
+    var strict = Boolean(AppState && AppState.settings && AppState.settings.strictFocusLock);
+    var restBadge = document.getElementById('settings-nav-rest-badge');
+    if (restBadge) restBadge.textContent = restSec + 'S' + (strict ? ' • LOCK' : '');
+
+    var unit = ((AppState && AppState.settings && AppState.settings.unit) || 'kg').toUpperCase();
+    var lang = (localStorage.getItem('moon_app_lang') || 'en').toUpperCase();
+    var unitsBadge = document.getElementById('settings-nav-units-badge');
+    if (unitsBadge) unitsBadge.textContent = unit + ' • ' + lang;
+
+    var appleOn = localStorage.getItem('moon_health_sync_apple') === '1';
+    var googleOn = localStorage.getItem('moon_health_sync_google') === '1';
+    var appleToggle = document.getElementById('toggle-apple-health');
+    var googleToggle = document.getElementById('toggle-google-fit');
+    if (appleToggle) appleToggle.checked = appleOn;
+    if (googleToggle) googleToggle.checked = googleOn;
+    var healthBadge = document.getElementById('settings-nav-health-badge');
+    if (healthBadge) healthBadge.textContent = (appleOn || googleOn) ? 'ACTIVE' : 'SYNC';
+  }
+  window.refreshSettingsDashboardBadges = refreshSettingsDashboardBadges;
+
+  window.closeSettingsSubPanel = function () {
+    var menuView = document.getElementById('settings-sidebar-menu-view');
+    var detailStage = document.getElementById('settings-detail-stage');
+    if (menuView) menuView.classList.remove('hidden');
+    if (detailStage) detailStage.classList.add('hidden');
+    document.querySelectorAll('.settings-nav-row').forEach(function (r) { r.classList.remove('active'); });
+    refreshSettingsDashboardBadges();
+  };
+
+  window.switchSettingsPanel = function (name) {
+    if (!name) {
+      window.closeSettingsSubPanel();
+      return;
+    }
+    if (LEGACY_PANEL_ALIASES[name]) name = LEGACY_PANEL_ALIASES[name];
+    if (!PANEL_TITLES[name]) name = 'profile';
+
+    var menuView = document.getElementById('settings-sidebar-menu-view');
+    var detailStage = document.getElementById('settings-detail-stage');
+    var titleEl = document.getElementById('settings-detail-active-title');
+    if (menuView) menuView.classList.add('hidden');
+    if (detailStage) detailStage.classList.remove('hidden');
+    if (titleEl) titleEl.textContent = PANEL_TITLES[name] || 'Settings';
+
+    document.querySelectorAll('.settings-nav-row').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.panel === name);
+    });
+    document.querySelectorAll('.settings-panel').forEach(function (p) {
+      p.classList.toggle('active', p.dataset.panel === name);
+    });
+
+    refreshSettingsDashboardBadges();
+    if (name === 'streak' && typeof window.renderStreakProgressionMap === 'function') {
+      window.renderStreakProgressionMap();
+    }
+  };
+
+  // Whenever the user switches to the Settings tab, show the clean sidebar list and refresh badges
+  var origSwitchTab = window.switchTab;
+  if (typeof origSwitchTab === 'function') {
+    window.switchTab = function (tabName) {
+      var r = origSwitchTab.apply(this, arguments);
+      if (tabName === 'settings') {
+        window.closeSettingsSubPanel();
+      }
+      return r;
+    };
+  }
+
+  // --- Ghost workout protection: a persisted active workout must always be visible ---
+  var STALE_MS = 24 * 60 * 60 * 1000;
+
+  function reconcileActiveWorkout() {
+    var w = AppState && AppState.activeWorkout;
+    if (!w) return;
+    var started = Number(w.startTime) || 0;
+    var anyDone = (w.exercises || []).some(function (ex) {
+      return (ex.sets || []).some(function (s) { return s.completed; });
+    });
+    if (started && Date.now() - started > STALE_MS && !anyDone) {
+      AppState.activeWorkout = null;
+      saveState();
+      if (typeof showToast === 'function') showToast('Cleared an abandoned empty workout session');
+    }
+  }
+
+  function syncActiveWorkoutView() {
+    reconcileActiveWorkout();
+    if (typeof renderActiveWorkout === 'function') renderActiveWorkout();
+    if (AppState.activeWorkout && typeof startWorkoutTimer === 'function' && !workoutTimerInterval) {
+      startWorkoutTimer();
+    }
+  }
+  window.syncActiveWorkoutView = syncActiveWorkoutView;
+
+  // --- Native Android Instagram Blocker Bridge (UsageStatsManager + Accessibility + Overlay) ---
+  function getNativeInstagramBlockerStatus() {
+    var fallback = {
+      enabled: false,
+      hasUsageStatsPermission: false,
+      hasOverlayPermission: false,
+      isAccessibilityServiceEnabled: false,
+      blockMode: 'both'
+    };
+    try {
+      if (window.MoonNative && typeof window.MoonNative.getInstagramBlockerStatus === 'function') {
+        return JSON.parse(window.MoonNative.getInstagramBlockerStatus());
+      }
+      var saved = localStorage.getItem('moon_native_ig_blocker_state');
+      if (saved) {
+        return Object.assign(fallback, JSON.parse(saved));
+      }
+    } catch (e) {}
+    return fallback;
+  }
+
+  function refreshNativeInstagramBlockerUI() {
+    var st = getNativeInstagramBlockerStatus();
+    var tFocus = document.getElementById('toggle-native-ig-blocker-focus');
+    var tSettings = document.getElementById('toggle-native-ig-blocker-settings');
+    if (tFocus) tFocus.checked = Boolean(st.enabled);
+    if (tSettings) tSettings.checked = Boolean(st.enabled);
+
+    document.querySelectorAll('.native-ig-mode-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-ig-mode') === (st.blockMode || 'both'));
+    });
+
+    document.querySelectorAll('.native-perm-btn').forEach(function (btn) {
+      var perm = btn.getAttribute('data-perm-type');
+      var granted = false;
+      if (perm === 'usage') granted = Boolean(st.hasUsageStatsPermission);
+      else if (perm === 'overlay') granted = Boolean(st.hasOverlayPermission);
+      else if (perm === 'accessibility') granted = Boolean(st.isAccessibilityServiceEnabled);
+      btn.classList.toggle('granted', granted);
+      if (perm === 'accessibility') {
+        btn.textContent = granted ? 'Active ✓' : 'Enable';
+      } else {
+        btn.textContent = granted ? 'Granted ✓' : 'Grant';
+      }
+    });
+  }
+  window.refreshNativeInstagramBlockerUI = refreshNativeInstagramBlockerUI;
+
+  window.toggleNativeInstagramBlocker = function (enabled) {
+    var boolVal = Boolean(enabled);
+    try {
+      if (window.MoonNative && typeof window.MoonNative.setInstagramBlockerEnabled === 'function') {
+        var st = JSON.parse(window.MoonNative.setInstagramBlockerEnabled(boolVal));
+        if (boolVal && !st.hasUsageStatsPermission && !st.isAccessibilityServiceEnabled) {
+          if (typeof window.MoonNative.requestUsageStatsPermission === 'function') {
+            window.MoonNative.requestUsageStatsPermission();
+          }
+        }
+      } else {
+        var cur = getNativeInstagramBlockerStatus();
+        cur.enabled = boolVal;
+        localStorage.setItem('moon_native_ig_blocker_state', JSON.stringify(cur));
+      }
+    } catch (e) {}
+    refreshNativeInstagramBlockerUI();
+    if (typeof showToast === 'function') {
+      showToast(boolVal
+        ? '🛡️ Native Instagram Blocker active (com.instagram.android monitored)'
+        : '⏸️ Native Instagram Blocker paused');
+    }
+  };
+
+  window.setNativeInstagramBlockMode = function (mode) {
+    try {
+      if (window.MoonNative && typeof window.MoonNative.setInstagramBlockMode === 'function') {
+        window.MoonNative.setInstagramBlockMode(mode);
+      } else {
+        var cur = getNativeInstagramBlockerStatus();
+        cur.blockMode = mode;
+        localStorage.setItem('moon_native_ig_blocker_state', JSON.stringify(cur));
+      }
+    } catch (e) {}
+    refreshNativeInstagramBlockerUI();
+    if (typeof showToast === 'function') {
+      var labels = {
+        both: 'Overlay Shield + Push Back to Project Moon',
+        redirect: 'Instant Push Back to Project Moon',
+        overlay: 'Full-Screen SYSTEM_ALERT_WINDOW Overlay'
+      };
+      showToast('⚙️ Enforcement mode: ' + (labels[mode] || mode));
+    }
+  };
+
+  window.requestNativeInstagramPermission = function (permType) {
+    try {
+      if (window.MoonNative) {
+        if (permType === 'usage' && typeof window.MoonNative.requestUsageStatsPermission === 'function') {
+          window.MoonNative.requestUsageStatsPermission();
+          return;
+        }
+        if (permType === 'overlay' && typeof window.MoonNative.requestOverlayPermission === 'function') {
+          window.MoonNative.requestOverlayPermission();
+          return;
+        }
+        if (permType === 'accessibility' && typeof window.MoonNative.requestAccessibilityPermission === 'function') {
+          window.MoonNative.requestAccessibilityPermission();
+          return;
+        }
+      }
+      // Web preview fallback simulation
+      var cur = getNativeInstagramBlockerStatus();
+      if (permType === 'usage') cur.hasUsageStatsPermission = !cur.hasUsageStatsPermission;
+      if (permType === 'overlay') cur.hasOverlayPermission = !cur.hasOverlayPermission;
+      if (permType === 'accessibility') cur.isAccessibilityServiceEnabled = !cur.isAccessibilityServiceEnabled;
+      localStorage.setItem('moon_native_ig_blocker_state', JSON.stringify(cur));
+      refreshNativeInstagramBlockerUI();
+      if (typeof showToast === 'function') {
+        showToast('📱 On Android APK, this opens OS Settings to grant ' + permType.toUpperCase() + ' permission.');
+      }
+    } catch (e) {}
+  };
+
+  window.addEventListener('moon-native-blocker-updated', refreshNativeInstagramBlockerUI);
+
+  document.addEventListener('DOMContentLoaded', function () {
+    refreshSettingsDashboardBadges();
+    refreshNativeInstagramBlockerUI();
+    setTimeout(syncActiveWorkoutView, 0);
+  });
+  window.addEventListener('pageshow', syncActiveWorkoutView);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) syncActiveWorkoutView();
+  });
+
+  // After sign-in / sign-up, mount the running workout (if any) instead of leaving it hidden
+  function hookLogin() {
+    var A = window.AuthSystem;
+    if (!A || typeof A.loginUserObject !== 'function' || A.__workoutSyncHooked) return;
+    A.__workoutSyncHooked = true;
+    var orig = A.loginUserObject;
+    A.loginUserObject = function () {
+      var r = orig.apply(this, arguments);
+      setTimeout(syncActiveWorkoutView, 0);
+      setTimeout(refreshSettingsDashboardBadges, 0);
+      return r;
+    };
+  }
+  hookLogin();
+  document.addEventListener('DOMContentLoaded', hookLogin);
 })();

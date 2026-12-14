@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Moon</string>
+    <string name="instagram_blocker_accessibility_description">Project Moon Opal Shield: Monitors foreground apps to restrict Instagram Reels and social feeds during active Focus Lock sessions.</string>
 </resources>
